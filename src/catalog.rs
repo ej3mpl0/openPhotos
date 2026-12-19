@@ -79,10 +79,10 @@ pub enum Filter {
 impl Filter {
     pub fn label(self) -> &'static str {
         match self {
-            Self::All => "Todo",
-            Self::Photos => "Fotos",
-            Self::Videos => "Vídeos",
-            Self::Stars => "Favoritos",
+            Self::All => "All",
+            Self::Photos => "Photos",
+            Self::Videos => "Videos",
+            Self::Stars => "Favorites",
         }
     }
 }
@@ -98,10 +98,10 @@ pub enum Order {
 impl Order {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Name => "Nombre",
-            Self::New => "Fecha",
-            Self::Size => "Tamaño",
-            Self::Kind => "Formato",
+            Self::Name => "Name",
+            Self::New => "Date",
+            Self::Size => "Size",
+            Self::Kind => "Type",
         }
     }
 }
@@ -171,7 +171,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn title(&self) -> String {
         if self.collection {
-            "Favoritos".into()
+            "Favorites".into()
         } else {
             name(&self.dir)
         }

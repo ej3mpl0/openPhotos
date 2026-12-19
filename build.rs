@@ -73,10 +73,11 @@ fn main() {
     }
     images.write(File::create(&icon).unwrap()).unwrap();
     winresource::WindowsResource::new()
+        .set_language(0x0409) // English (United States)
         .set_icon(icon.to_str().unwrap())
         .set_manifest_file("assets/openphotos.manifest")
         .set("ProductName", "OpenPhotos")
-        .set("FileDescription", "OpenPhotos · Fotos y vídeos")
+        .set("FileDescription", "OpenPhotos · Photos and videos")
         .set("OriginalFilename", "OpenPhotos.exe")
         .set("InternalName", "OpenPhotos")
         .compile()

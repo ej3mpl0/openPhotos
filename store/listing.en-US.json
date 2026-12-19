@@ -1,0 +1,80 @@
+{
+  "name": "OpenPhotos",
+  "locale": "en-US",
+  "category": "Photo + video",
+  "subcategory": "None",
+  "short": "Browse photos and videos in your folders. Compare two shots at the same zoom, crop a copy, or save a frame from a video. No account or library import required.",
+  "description": "Open a photo and use the arrow keys to see the rest of the folder. OpenPhotos keeps your photos and videos together, right where you saved them.\n\nChoosing between two similar shots? Press C to pin the first one on the left. Browse the others on the right, then zoom in on the same detail in both photos. Press A to mark your favorite.\n\nPress G to see the folder as a gallery. Search by file name or filter by photos, videos or favorites. You can also see favorites from different folders together.\n\nDrag to crop a photo and save a separate copy. If the moment you want is in a video, pause and save a frame. To view a screenshot, paste it straight from the clipboard.\n\nOpenPhotos is an open-source Windows viewer. It works offline and stores preferences on your PC. Some formats, including HEIC, RAW and HEVC, may need additional Windows codecs.\n\nPress F1 to see the keyboard shortcuts.",
+  "features": [
+    "View photos and play videos in the same window",
+    "Browse folders as galleries and search by file name",
+    "See favorites from multiple folders together",
+    "Compare two photos with linked zoom and pan",
+    "Crop freely or choose a square, 4:3, 3:2 or 16:9 frame",
+    "Save a JPEG or PNG copy of a photo or video frame",
+    "Adjust playback speed, volume and looping",
+    "Start a full-screen slideshow",
+    "Play animated GIFs and WebPs",
+    "Check camera settings, dimensions and file details",
+    "Paste a screenshot, image or file from the clipboard",
+    "Turn recent file history on or off"
+  ],
+  "whatsNew": "OpenPhotos now uses English throughout the viewer, help and settings. The window uses native rounded corners on Windows 11. You can open the privacy policy directly from Settings.",
+  "keywords": [
+    "photo viewer",
+    "image gallery",
+    "video player",
+    "compare photos",
+    "crop images",
+    "save video frames",
+    "GIF viewer"
+  ],
+  "captions": [
+    "Browse a photo folder using the filmstrip at the bottom of the viewer.",
+    "Search by name or filter the gallery to see photos, videos or favorites.",
+    "Pin a shot on the left and zoom in on the same detail in both photos.",
+    "Choose the framing and save a cropped copy, keeping the original intact.",
+    "Pause a video to copy or save a still frame.",
+    "Open a file, drop a folder or paste an image from the clipboard."
+  ],
+  "minimum": [
+    "Windows 10 version 2004 (build 19041) or later, x64",
+    "Video playback requires Windows Media Foundation and compatible codecs",
+    "Some HEIC, AVIF, RAW and HEVC files require additional Windows codecs"
+  ],
+  "hardware": [
+    [
+      "Memory",
+      "Not specified",
+      "8 GB"
+    ],
+    [
+      "DirectX",
+      "Not specified",
+      "DirectX 11"
+    ],
+    [
+      "Video memory",
+      "Not specified",
+      "Not specified"
+    ],
+    [
+      "Processor",
+      "x64 processor",
+      "Quad-core x64 processor"
+    ],
+    [
+      "Graphics",
+      "",
+      "Integrated or dedicated graphics with hardware video decoding"
+    ]
+  ],
+  "copyright": "© 2026 ej3mpl0 and OpenPhotos contributors. The code is licensed under MIT. Photographs retain their original licenses.",
+  "website": "https://github.com/ej3mpl0/openPhotos",
+  "support": "https://github.com/ej3mpl0/openPhotos/issues",
+  "privacyAnswer": "Yes, my product uses personal information",
+  "privacy": "https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md",
+  "license": "https://github.com/ej3mpl0/openPhotos/blob/main/LICENSE",
+  "capability": "OpenPhotos is a native Rust Win32 desktop app packaged as MSIX. It uses runFullTrust to run the desktop executable, read files in the folder the user opens, display media with Direct2D, Direct3D and Media Foundation, and use Windows file dialogs, the clipboard and the Recycle Bin. File changes are user initiated. It runs under the current user, requests no elevation, installs no services and leaves default app choices to Windows and the user.",
+  "certification": "The app and its help are in English. No sign-in, purchase, subscription or network connection is required to view local media. Use a disposable folder containing two or more JPEG or PNG files and an H.264 MP4.\n\n1. Select Open file and choose a photo. Use the arrow keys to browse.\n2. Press G to view the gallery. Open a photo, then press C to compare it with another. Press Esc to return.\n3. Press X, adjust the crop and select Save a copy. Choose a writable location.\n4. Open the MP4. Press Space to pause or resume. Ctrl+Shift+S saves a still frame.\n5. Press F1 for keyboard shortcuts. Settings includes controls for recent files and a link to the privacy policy.\n\nPlayback depends on installed Windows codecs. OpenPhotos accesses local files and their metadata and remembers recent and favorite paths locally. It does not send media or viewing history to the publisher. The MSIX declares file associations and leaves default app choices to the user."
+}

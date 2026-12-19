@@ -77,7 +77,7 @@ $output = (New-Item -ItemType Directory -Force -Path (Join-Path $dist 'store')).
 $filename = 'OpenPhotos-' + $version + '-x64.msix'
 $package = Join-Path $work $filename
 $manifest.Save((Join-Path $stage 'AppxManifest.xml'))
-foreach ($file in 'OpenPhotos.exe','LICENCIAS.txt','CREDITOS.md','GUIA.md','PRIVACIDAD.md') {
+foreach ($file in 'OpenPhotos.exe','LICENSES.txt','CREDITS.md','GUIDE.md','PRIVACY.md') {
     Copy-Item -LiteralPath (Join-Path $dist $file) -Destination $stage
 }
 $icons = @{'StoreLogo'=50; 'Square44x44Logo'=44; 'Square150x150Logo'=150}

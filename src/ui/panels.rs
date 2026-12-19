@@ -16,7 +16,7 @@ impl Ui<'_> {
         let w = r.w - 42.;
         c.text(
             rect(x, r.y + 15., w - 30., 32.),
-            "Información",
+            "File info",
             18.,
             Display,
             Left,
@@ -27,7 +27,7 @@ impl Ui<'_> {
             r.y + 31.,
             Action::Info,
             Icon::Close,
-            "Cerrar información   I",
+            "Close file info   I",
             false,
         );
         let Some(file) = app.catalog.current() else {
@@ -41,19 +41,19 @@ impl Ui<'_> {
             c.text(rect(x, y + 18., w, 24.), value, 13.5, Medium, Left, INK);
             y += 52.;
         };
-        row("Archivo", &app.label());
+        row("File", &app.label());
         if let Some(size) = app.current_size() {
-            row("Dimensiones", &format!("{} × {} px", size.w, size.h));
+            row("Dimensions", &format!("{} × {} px", size.w, size.h));
         }
         if file.bytes > 0 {
-            row("Tamaño", &bytes(file.bytes));
+            row("Size", &bytes(file.bytes));
         }
         if let Some(v) = &app.video {
-            row("Duración", &time(v.duration()));
-            row("Pista de audio", if v.has_audio() { "Sí" } else { "No" });
+            row("Duration", &time(v.duration()));
+            row("Audio track", if v.has_audio() { "Yes" } else { "No" });
         }
         if let Some(parent) = file.path.parent() {
-            row("Carpeta", &parent.display().to_string());
+            row("Folder", &parent.display().to_string());
         }
         for (key, value) in &app.metadata {
             row(key, value);
@@ -71,7 +71,7 @@ impl Ui<'_> {
                 rect(x, r.bottom() - 49., w, 35.),
                 Action::Reveal,
                 Some(Icon::Folder),
-                "Ver en el Explorador",
+                "Show in File Explorer",
                 false,
                 "E",
             );
@@ -153,7 +153,7 @@ impl Ui<'_> {
             r.y + 32.,
             Action::Dismiss,
             Icon::Close,
-            "Cerrar   Esc",
+            "Close   Esc",
             false,
         );
     }
@@ -166,47 +166,47 @@ impl Ui<'_> {
             Popup::Settings => self.settings(),
             Popup::Rename => {
                 let r = self.backdrop_panel(444., 192.);
-                self.heading(r, "Cambiar nombre");
+                self.heading(r, "Rename");
                 let input = rect(r.x + 24., r.y + 65., r.w - 48., 38.);
                 self.hit(input, Action::Edit, "");
                 self.c.block(input, 7., BG);
                 self.c.stroke(input, 7., 1.4, ACCENT);
                 self.input_text(input.inset(9.), &self.app.rename, true);
-                self.confirm_buttons(r, "Guardar");
+                self.confirm_buttons(r, "Save");
             }
             Popup::Confirm(a) => {
                 let (title, sub, label) = match a {
                     Action::Trash => (
-                        "Enviar a la papelera",
-                        "Podrás restaurarlo con Ctrl+Z.",
-                        "Eliminar",
+                        "Move to Recycle Bin",
+                        "Press Ctrl+Z to restore it.",
+                        "Delete",
                     ),
                     Action::Wallpaper => (
-                        "Cambiar el fondo de escritorio",
-                        "Windows usará esta imagen como fondo.",
-                        "Aplicar",
+                        "Set as desktop background",
+                        "Windows will use this image as your wallpaper.",
+                        "Apply",
                     ),
                     Action::Save => (
-                        "Guardar el giro",
-                        "Se reemplazará el archivo original.",
-                        "Guardar",
+                        "Save rotation",
+                        "This will replace the original file.",
+                        "Save",
                     ),
                     Action::Defaults => (
-                        "Registrar OpenPhotos en Windows",
-                        "Podrás elegir los formatos en Configuración.",
-                        "Registrar",
+                        "Default apps",
+                        "Choose which file types to open in Windows Settings.",
+                        "Continue",
                     ),
                     _ => (
-                        "Borrar el historial",
-                        "Tus archivos y favoritos se conservarán.",
-                        "Borrar historial",
+                        "Clear recent files",
+                        "Your files and favorites will stay where they are.",
+                        "Clear history",
                     ),
                 };
                 let r = self.backdrop_panel(446., if *a == Action::Forget { 182. } else { 209. });
                 self.heading(r, title);
                 if *a != Action::Forget {
                     let line = if *a == Action::Defaults {
-                        "Añadir OpenPhotos a las aplicaciones disponibles.".into()
+                        "Make OpenPhotos available in Open with.".into()
                     } else {
                         self.app.label()
                     };
@@ -236,7 +236,7 @@ impl Ui<'_> {
             rect(r.right() - 264., r.bottom() - 58., 105., 36.),
             Action::Dismiss,
             None,
-            "Cancelar",
+            "Cancel",
             false,
             "Esc",
         );
@@ -246,7 +246,7 @@ impl Ui<'_> {
             None,
             label,
             true,
-            "Intro",
+            "Enter",
         );
     }
 
@@ -272,29 +272,24 @@ impl Ui<'_> {
                 Action::Reverse,
                 Some(Icon::Sort),
                 if cat.reverse {
-                    "Orden normal"
+                    "Default order"
                 } else {
-                    "Invertir orden"
+                    "Reverse order"
                 },
                 "",
             ));
         } else {
             use Action::*;
-            entries.push((Open, Some(Icon::Photo), "Abrir archivo", "Ctrl+O"));
-            entries.push((Folder, Some(Icon::Folder), "Abrir carpeta", "Ctrl+Mayús+O"));
-            entries.push((Paste, Some(Icon::Paste), "Pegar", "Ctrl+V"));
+            entries.push((Open, Some(Icon::Photo), "Open file", "Ctrl+O"));
+            entries.push((Folder, Some(Icon::Folder), "Open folder", "Ctrl+Shift+O"));
+            entries.push((Paste, Some(Icon::Paste), "Paste", "Ctrl+V"));
             if !cat.collection {
-                entries.push((
-                    Favorites,
-                    Some(Icon::Heart),
-                    "Todos los favoritos",
-                    "Ctrl+L",
-                ));
+                entries.push((Favorites, Some(Icon::Heart), "All favorites", "Ctrl+L"));
             }
             if app.crop.is_some() {
-                entries.push((Copy, Some(Icon::Copy), "Copiar recorte", "Ctrl+C"));
-                entries.push((Export, Some(Icon::Export), "Guardar copia", "Intro"));
-                entries.push((CancelCrop, Some(Icon::Close), "Cancelar recorte", "Esc"));
+                entries.push((Copy, Some(Icon::Copy), "Copy selection", "Ctrl+C"));
+                entries.push((Export, Some(Icon::Export), "Save a copy", "Enter"));
+                entries.push((CancelCrop, Some(Icon::Close), "Cancel crop", "Esc"));
             } else if let Some(item) = cat.current() {
                 let viewing = app.mode == Mode::View;
                 if viewing && app.current_size().is_some() {
@@ -302,64 +297,59 @@ impl Ui<'_> {
                         Copy,
                         Some(Icon::Copy),
                         if item.video {
-                            "Copiar fotograma"
+                            "Copy frame"
                         } else {
-                            "Copiar imagen"
+                            "Copy image"
                         },
                         "Ctrl+C",
                     ));
-                    entries.push((Export, Some(Icon::Export), "Guardar copia", "Ctrl+Mayús+S"));
+                    entries.push((Export, Some(Icon::Export), "Save a copy", "Ctrl+Shift+S"));
                     if app.can_rotate_save() {
-                        entries.push((Save, Some(Icon::Rotate), "Guardar giro", "Ctrl+S"));
+                        entries.push((Save, Some(Icon::Rotate), "Save rotation", "Ctrl+S"));
                     }
                     if app.can_crop() {
-                        entries.push((Crop, Some(Icon::Crop), "Recortar", "X"));
+                        entries.push((Crop, Some(Icon::Crop), "Crop", "X"));
                     }
                     if app.can_compare() || app.compare.is_some() {
                         entries.push((
                             Compare,
                             Some(Icon::Compare),
                             if app.compare.is_some() {
-                                "Dejar de comparar"
+                                "Exit comparison"
                             } else {
-                                "Comparar fotos"
+                                "Compare photos"
                             },
                             "C",
                         ));
                     }
-                    entries.push((Backdrop, Some(Icon::Wallpaper), "Cambiar fondo", "B"));
+                    entries.push((Backdrop, Some(Icon::Wallpaper), "Change background", "B"));
                 }
                 if !item.virtual_image() {
-                    entries.push((CopyPath, Some(Icon::Copy), "Copiar ruta", "Ctrl+Mayús+C"));
-                    entries.push((Rename, Some(Icon::Edit), "Cambiar nombre", "F2"));
-                    entries.push((Reveal, Some(Icon::Folder), "Ver en el Explorador", "E"));
-                    entries.push((OpenWith, Some(Icon::OpenWith), "Abrir con…", ""));
+                    entries.push((CopyPath, Some(Icon::Copy), "Copy path", "Ctrl+Shift+C"));
+                    entries.push((Rename, Some(Icon::Edit), "Rename", "F2"));
+                    entries.push((Reveal, Some(Icon::Folder), "Show in File Explorer", "E"));
+                    entries.push((OpenWith, Some(Icon::OpenWith), "Open with…", ""));
                     if !item.video {
-                        entries.push((
-                            Wallpaper,
-                            Some(Icon::Wallpaper),
-                            "Fondo de escritorio",
-                            "D",
-                        ));
+                        entries.push((Wallpaper, Some(Icon::Wallpaper), "Set as wallpaper", "D"));
                     }
-                    entries.push((Trash, Some(Icon::Delete), "Enviar a la papelera", "Supr"));
+                    entries.push((Trash, Some(Icon::Delete), "Move to Recycle Bin", "Del"));
                     entries.push((
                         Slide,
                         Some(Icon::Slide),
                         if app.slideshow {
-                            "Detener presentación"
+                            "Stop slideshow"
                         } else {
-                            "Presentación"
+                            "Slideshow"
                         },
                         "F5",
                     ));
                 }
             }
             if app.has_undo() {
-                entries.push((Undo, Some(Icon::History), "Restaurar archivo", "Ctrl+Z"));
+                entries.push((Undo, Some(Icon::History), "Restore file", "Ctrl+Z"));
             }
-            entries.push((Settings, Some(Icon::Settings), "Preferencias", ""));
-            entries.push((Help, Some(Icon::Help), "Atajos de teclado", "F1"));
+            entries.push((Settings, Some(Icon::Settings), "Settings", ""));
+            entries.push((Help, Some(Icon::Help), "Keyboard shortcuts", "F1"));
         }
         let row = 34.;
         let max_rows = ((s.h - 32.) / row).floor().max(1.) as usize;
@@ -432,21 +422,21 @@ impl Ui<'_> {
 
     fn settings(&mut self) {
         let r = self.backdrop_panel(470., 465.);
-        self.heading(r, "Preferencias");
+        self.heading(r, "Settings");
         let p = &self.app.prefs;
         let x = r.x + 23.;
         let width = r.w - 46.;
         let row = ((r.h - 137.) / 6.).min(51.);
         let mut y = r.y + 59.;
         for (key, label, on) in [
-            (Action::History, "Recordar archivos recientes", p.history),
-            (Action::Strip, "Mostrar tira de miniaturas", p.strip),
+            (Action::History, "Remember recent files", p.history),
+            (Action::Strip, "Show filmstrip", p.strip),
             (
                 Action::Wheel,
-                "Usar la rueda para navegar",
+                "Browse files with the mouse wheel",
                 p.wheel_navigation,
             ),
-            (Action::Loop, "Repetir vídeos", p.looping),
+            (Action::Loop, "Loop videos", p.looping),
         ] {
             let b = rect(x, y, width, row);
             let hover = self.hit(b, key, "");
@@ -468,9 +458,9 @@ impl Ui<'_> {
             y += row;
         }
         let back = rect(x, y, width, row);
-        let hot = self.hit(back, Action::Backdrop, "Cambiar fondo   B");
+        let hot = self.hit(back, Action::Backdrop, "Change background   B");
         self.c
-            .text(back, "Lienzo del visor", 14., Regular, Left, INK);
+            .text(back, "Viewer background", 14., Regular, Left, INK);
         self.c.text(
             back,
             p.backdrop.label(),
@@ -482,13 +472,13 @@ impl Ui<'_> {
         y += row;
         let interval = rect(x, y, width, row);
         self.c
-            .text(interval, "Intervalo entre fotos", 14., Regular, Left, INK);
+            .text(interval, "Slideshow interval", 14., Regular, Left, INK);
         self.btn(
             interval.right() - 123.,
             interval.cy(),
             Action::Interval(-1),
             Icon::Minus,
-            "Reducir intervalo",
+            "Shorter interval",
             false,
         );
         self.btn(
@@ -496,7 +486,7 @@ impl Ui<'_> {
             interval.cy(),
             Action::Interval(1),
             Icon::Plus,
-            "Aumentar intervalo",
+            "Longer interval",
             false,
         );
         self.c.text(
@@ -507,49 +497,58 @@ impl Ui<'_> {
             Center,
             ACCENT,
         );
+        let half = (width - 10.) / 2.;
         self.label_button(
-            rect(x, r.bottom() - 58., width, 36.),
+            rect(x, r.bottom() - 58., half, 36.),
             Action::Defaults,
             Some(Icon::OpenWith),
-            "Aplicaciones predeterminadas",
+            "Default apps",
             false,
-            "Elegir formatos en la configuración de Windows",
+            "Choose file types in Windows Settings",
+        );
+        self.label_button(
+            rect(x + half + 10., r.bottom() - 58., half, 36.),
+            Action::Privacy,
+            Some(Icon::Info),
+            "Privacy policy",
+            false,
+            "Read the privacy policy on GitHub in your browser",
         );
     }
 
     fn help(&mut self) {
         let r = self.backdrop_panel(782., 558.);
-        self.heading(r, "Atajos de teclado");
+        self.heading(r, "Keyboard shortcuts");
         let groups = [
             [
-                ("Abrir archivo", "Ctrl+O"),
-                ("Abrir carpeta", "Ctrl+Mayús+O"),
-                ("Pegar", "Ctrl+V"),
-                ("Anterior / siguiente", "←  →"),
-                ("Primera / última", "Inicio  Fin"),
-                ("Galería", "G"),
-                ("Buscar", "Ctrl+F"),
-                ("Miniaturas", "T"),
-                ("Favorito", "A"),
-                ("Comparar", "C"),
-                ("Información", "I"),
-                ("Presentación", "F5"),
-                ("Pantalla completa", "F11"),
+                ("Open file", "Ctrl+O"),
+                ("Open folder", "Ctrl+Shift+O"),
+                ("Paste", "Ctrl+V"),
+                ("Previous / next", "←  →"),
+                ("First / last", "Home  End"),
+                ("Gallery", "G"),
+                ("Search", "Ctrl+F"),
+                ("Filmstrip", "T"),
+                ("Favorite", "A"),
+                ("Compare", "C"),
+                ("File info", "I"),
+                ("Slideshow", "F5"),
+                ("Full screen", "F11"),
             ],
             [
                 ("Zoom", "+  −"),
-                ("Ajustar / real", "F  /  1"),
-                ("Girar", "R  /  Mayús+R"),
-                ("Recortar", "X"),
-                ("Guardar copia", "Ctrl+Mayús+S"),
-                ("Copiar imagen", "Ctrl+C"),
-                ("Renombrar", "F2"),
-                ("Papelera / restaurar", "Supr  /  Ctrl+Z"),
-                ("Pausa o pase", "Espacio"),
-                ("Saltar 5 s", "Ctrl+←  →"),
-                ("Volumen", "Ctrl+↑  ↓"),
-                ("Silenciar", "M"),
-                ("Velocidad / bucle", "V  /  L"),
+                ("Fit / actual size", "F  /  1"),
+                ("Rotate", "R  /  Shift+R"),
+                ("Crop", "X"),
+                ("Save a copy", "Ctrl+Shift+S"),
+                ("Copy image", "Ctrl+C"),
+                ("Rename", "F2"),
+                ("Delete / restore", "Del  /  Ctrl+Z"),
+                ("Play / pause", "Space"),
+                ("Skip 5 seconds", "Ctrl+←  →"),
+                ("Volume", "Ctrl+↑  ↓"),
+                ("Mute", "M"),
+                ("Speed / loop", "V  /  L"),
             ],
         ];
         let col = (r.w - 68.) / 2.;

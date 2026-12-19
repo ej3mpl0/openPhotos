@@ -1,8 +1,8 @@
 # OpenPhotos user guide
 
-[Spanish user guide](es-ES/guide.md) · [Download OpenPhotos](https://github.com/ej3mpl0/openPhotos/releases/latest)
+[Spanish user guide](https://github.com/ej3mpl0/openPhotos/blob/main/docs/es-ES/guide.md) · [Download OpenPhotos](https://github.com/ej3mpl0/openPhotos/releases/latest)
 
-The 1.0.0 interface uses Spanish. **Abrir archivo** opens a file. **Abrir carpeta** opens a folder. You can also drag a file or folder onto the window, or paste a screenshot with **Ctrl+V**.
+Choose **Open file** or **Open folder** on the home screen. You can also drag a file or folder onto the window, or paste a screenshot with **Ctrl+V**.
 
 ## Browse your photos
 
@@ -50,7 +50,7 @@ Press **C**. The left photo stays pinned as you browse on the right. Zoom and pa
 
 Press **X**. Drag inside the selection to move it, drag an edge to resize it, or drag outside to draw a new selection. Keys **1–5** select free, square, 4:3, 3:2 and 16:9 crops. **R** swaps width and height in rectangular presets. **0** resets the selection. **Enter** saves a copy and **Esc** cancels.
 
-Use **Guardar copia** to keep the original file and metadata intact. The copy includes rotation and cropping. Zoom alone does not affect the exported area. **Ctrl+S** can replace a rotated JPEG, PNG, BMP or single-page TIFF after confirmation. Re-encoding may reduce JPEG quality. Video and animation exports are still images.
+Use **Save a copy** to keep the original file and metadata intact. The copy includes rotation and cropping. Zoom alone does not affect the exported area. **Ctrl+S** can replace a rotated JPEG, PNG, BMP or single-page TIFF after confirmation. Re-encoding may reduce JPEG quality. Video and animation exports are still images.
 
 ## Video playback
 
@@ -67,8 +67,8 @@ Drag the timeline to seek. You can zoom in on a frame, copy it or save it. A sli
 
 ## Settings and removal
 
-OpenPhotos keeps settings, favorite paths and up to eight recent paths in `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Clear or disable history on the home screen. Favorites and media files are preserved. See the [privacy policy](../PRIVACY.md).
+OpenPhotos keeps settings, favorite paths and up to eight recent paths in `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Select **Clear history** on the home screen, or turn off **Remember recent files** in Settings. Both actions preserve your favorites and media. **Settings → Privacy policy** opens the [privacy policy](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md) in your browser.
 
-**Preferencias → Aplicaciones predeterminadas** opens Windows Settings so you can choose file associations. For a portable copy, keep the executable in a stable directory. To remove its optional registration, run `OpenPhotos.exe --unregister` before removing the file. The installer and Store versions can be uninstalled through Windows Settings.
+**Settings → Default apps** opens Windows Settings so you can choose file associations. For a portable copy, keep the executable in a stable directory. To remove its optional registration, run `OpenPhotos.exe --unregister` before removing the file. The installer and Store versions can be uninstalled through Windows Settings.
 
-Playback uses Media Foundation. Some HEIC, AVIF or RAW images and HEVC, MKV or WebM videos may require additional Windows codecs. **Más opciones → Abrir con…** hands an unsupported file to another viewer.
+Playback uses Media Foundation. Some HEIC, AVIF or RAW images and HEVC, MKV or WebM videos may require additional Windows codecs. **More options → Open with…** hands an unsupported file to another viewer.

@@ -3,7 +3,7 @@
 //! top-level application window. No desktop capture, Present or user input.
 use super::*;
 use crate::{
-    app::App,
+    app::{App, Popup},
     preferences::Preferences,
     render::Bitmap,
     ui,
@@ -87,6 +87,11 @@ fn render_store_screens() {
     app.artwork = ui::artwork(&canvas);
     assert!(app.artwork.is_some());
     save(&mut app, "06-home");
+    app.popup = Some(Popup::Settings);
+    save(&mut app, "07-settings");
+    app.popup = Some(Popup::Help);
+    save(&mut app, "08-shortcuts");
+    app.popup = None;
     app.open(&canvas, files[0].clone());
     settle(&mut app, &canvas, 1450);
     assert!(app.current_size().is_some());

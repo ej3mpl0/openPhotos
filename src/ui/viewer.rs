@@ -44,11 +44,11 @@ impl Ui<'_> {
                         b,
                         Action::Ratio(aspect),
                         [
-                            "Libre   1",
-                            "Cuadrado   2",
-                            "Clásico   3",
-                            "Fotografía   4",
-                            "Panorámico   5",
+                            "Free   1",
+                            "Square   2",
+                            "Classic   3",
+                            "Print   4",
+                            "Widescreen   5",
                         ][i],
                     );
                     if active || hot {
@@ -71,7 +71,7 @@ impl Ui<'_> {
                     Some(Icon::Crop),
                     app.aspect.label(app.vertical),
                     false,
-                    "Cambiar proporción   1–5",
+                    "Change aspect ratio   1–5",
                 );
                 x += 108.;
             }
@@ -81,7 +81,7 @@ impl Ui<'_> {
                     cy,
                     Action::SwapRatio,
                     Icon::Rotate,
-                    "Intercambiar ancho y alto   R",
+                    "Swap width and height   R",
                     false,
                 );
             }
@@ -90,13 +90,13 @@ impl Ui<'_> {
                 cy,
                 Action::ResetCrop,
                 Icon::Replay,
-                "Restablecer recorte   0",
+                "Reset crop   0",
                 false,
             );
             if r.w >= 990. {
                 c.text(
                     rect(x + 99., r.y, r.w - x - 420., r.h),
-                    "Arrastra para recortar",
+                    "Drag to crop",
                     13.,
                     Regular,
                     Left,
@@ -107,7 +107,7 @@ impl Ui<'_> {
                 rect(r.right() - 314., cy - 18., 115., 36.),
                 Action::CancelCrop,
                 None,
-                "Cancelar",
+                "Cancel",
                 false,
                 "Esc",
             );
@@ -115,9 +115,9 @@ impl Ui<'_> {
                 rect(r.right() - 186., cy - 18., 168., 36.),
                 Action::Export,
                 Some(Icon::Export),
-                "Guardar copia",
+                "Save a copy",
                 true,
-                "Intro",
+                "Enter",
             );
         } else {
             self.photo_controls(r);
@@ -129,8 +129,8 @@ impl Ui<'_> {
             && app.compare.is_none()
         {
             for (side, i, tip) in [
-                (-1, Icon::Prev, "Anterior   ←"),
-                (1, Icon::Next, "Siguiente   →"),
+                (-1, Icon::Prev, "Previous   ←"),
+                (1, Icon::Next, "Next   →"),
             ] {
                 let a = Action::Step(side);
                 let b = l.arrow(side);
@@ -194,14 +194,14 @@ impl Ui<'_> {
             || !item.video && app.depot.photos.contains(item) && source.is_none()
         {
             let title = if item.video {
-                "No se pudo reproducir el vídeo"
+                "Couldn't play the video"
             } else {
-                "No se pudo abrir la imagen"
+                "Couldn't open the image"
             };
             let why = app
                 .error
                 .as_deref()
-                .unwrap_or("Comprueba el archivo o el códec instalado.");
+                .unwrap_or("Check the file or try a different codec.");
             let y = area.cy();
             draw(
                 c,
@@ -231,7 +231,7 @@ impl Ui<'_> {
         {
             c.text(
                 rect(area.x, area.cy() - 17., area.w, 34.),
-                "Abriendo…",
+                "Opening…",
                 15.,
                 Medium,
                 Center,
@@ -258,12 +258,12 @@ impl Ui<'_> {
             );
         }
         if app.slideshow && !pinned && app.controls {
-            let r = rect(area.x + 16., area.y + 14., 145., 32.);
+            let r = rect(area.x + 16., area.y + 14., 164., 32.);
             c.block(r, 8., 0xdd181b1f);
             draw(c, Icon::Slide, pt(r.x + 17., r.cy()), 17., ACCENT);
             c.text(
-                rect(r.x + 33., r.y, 108., r.h),
-                &format!("Pase  ·  {} s", app.prefs.interval),
+                rect(r.x + 33., r.y, r.w - 39., r.h),
+                &format!("Slideshow  ·  {} s", app.prefs.interval),
                 13.,
                 Medium,
                 Left,
@@ -337,7 +337,7 @@ impl Ui<'_> {
             r.cy(),
             Action::Step(-1),
             Icon::Prev,
-            "Anterior   ←",
+            "Previous   ←",
             false,
         );
         self.btn(
@@ -345,7 +345,7 @@ impl Ui<'_> {
             r.cy(),
             Action::Step(1),
             Icon::Next,
-            "Siguiente   →",
+            "Next   →",
             false,
         );
         for i in start..start + count {
@@ -392,12 +392,12 @@ impl Ui<'_> {
                 cy,
                 Action::Export,
                 Icon::Export,
-                "Guardar copia   Ctrl+Mayús+S",
+                "Save a copy   Ctrl+Shift+S",
                 false,
             );
             return 60.;
         }
-        self.btn(14., cy, Action::Grid, Icon::Gallery, "Galería   G", false);
+        self.btn(14., cy, Action::Grid, Icon::Gallery, "Gallery   G", false);
         let mut x = 54.;
         if cat.len() > 1 {
             if self.layout().screen.h >= 500. && !self.app.fullscreen {
@@ -406,7 +406,7 @@ impl Ui<'_> {
                     cy,
                     Action::Strip,
                     Icon::Film,
-                    "Tira de miniaturas   T",
+                    "Filmstrip   T",
                     self.app.prefs.strip,
                 );
                 x += 43.;
@@ -438,15 +438,15 @@ impl Ui<'_> {
         let controls = if compact { 232. } else { 318. };
         let mut x = (r.cx() - controls / 2.).round();
         if let Some(s) = size {
-            self.btn(x, cy, Action::Zoom(-1), Icon::Minus, "Alejar   −", false);
+            self.btn(x, cy, Action::Zoom(-1), Icon::Minus, "Zoom out   −", false);
             let zoom = app.view.scale(self.layout().image, s, c.dpi) * 100.;
             let label = if zoom < 10. {
-                format!("{zoom:.1} %").replace('.', ",")
+                format!("{zoom:.1}%")
             } else {
-                format!("{zoom:.0} %")
+                format!("{zoom:.0}%")
             };
             let b = rect(x + 35., cy - 16., 69., 32.);
-            let hover = self.hit(b, Action::Actual, "Tamaño real   1");
+            let hover = self.hit(b, Action::Actual, "Actual size   1");
             if hover {
                 c.block(b, 7., HOVER);
             }
@@ -456,16 +456,16 @@ impl Ui<'_> {
                 cy,
                 Action::Zoom(1),
                 Icon::Plus,
-                "Acercar   +",
+                "Zoom in   +",
                 false,
             );
             x += 146.;
-            self.btn(x, cy, Action::Fit, Icon::Fit, "Ajustar   F", false);
+            self.btn(x, cy, Action::Fit, Icon::Fit, "Fit to window   F", false);
             self.divider(x + 43., cy, 18.);
-            self.btn(x + 53., cy, Action::Turn, Icon::Rotate, "Girar   R", false);
+            self.btn(x + 53., cy, Action::Turn, Icon::Rotate, "Rotate   R", false);
             if !compact {
                 if app.can_crop() {
-                    self.btn(x + 93., cy, Action::Crop, Icon::Crop, "Recortar   X", false);
+                    self.btn(x + 93., cy, Action::Crop, Icon::Crop, "Crop   X", false);
                 }
                 if app.can_compare() || app.compare.is_some() {
                     self.btn(
@@ -473,7 +473,7 @@ impl Ui<'_> {
                         cy,
                         Action::Compare,
                         Icon::Compare,
-                        "Comparar fotos   C",
+                        "Compare photos   C",
                         app.compare.is_some(),
                     );
                 }
@@ -495,7 +495,7 @@ impl Ui<'_> {
                 rect(r.cx() - 76., cy - 17., 152., 34.),
                 Action::OpenWith,
                 Some(Icon::OpenWith),
-                "Abrir con…",
+                "Open with…",
                 false,
                 "",
             );
@@ -510,7 +510,7 @@ impl Ui<'_> {
                 } else {
                     Icon::Slide
                 },
-                "Presentación   F5",
+                "Slideshow   F5",
                 app.slideshow,
             );
         }
@@ -523,7 +523,7 @@ impl Ui<'_> {
             } else {
                 Icon::Full
             },
-            "Pantalla completa   F11",
+            "Full screen   F11",
             false,
         );
     }
@@ -562,9 +562,9 @@ impl Ui<'_> {
             self.divider(x, cy, 18.);
             x += 14.;
         }
-        self.btn(x, cy, Action::Step(-1), Icon::Prev, "Anterior   ←", false);
+        self.btn(x, cy, Action::Step(-1), Icon::Prev, "Previous   ←", false);
         let b = rect(x + 40., cy - 18., 36., 36.);
-        let hover = self.hit(b, Action::Play, "Reproducir o pausar   Espacio");
+        let hover = self.hit(b, Action::Play, "Play or pause   Space");
         c.dot(b.center(), 18., if hover { 0x9bf2df } else { ACCENT });
         draw(
             c,
@@ -579,14 +579,7 @@ impl Ui<'_> {
             20.,
             ON_ACCENT,
         );
-        self.btn(
-            x + 82.,
-            cy,
-            Action::Step(1),
-            Icon::Next,
-            "Siguiente   →",
-            false,
-        );
+        self.btn(x + 82., cy, Action::Step(1), Icon::Next, "Next   →", false);
         x += 130.;
         let text = format!("{}  /  {}", time(pos), time(duration));
         c.text(rect(x, cy - 14., 155., 28.), &text, 13., Mono, Left, INK);
@@ -600,7 +593,7 @@ impl Ui<'_> {
             } else {
                 Icon::Full
             },
-            "Pantalla completa   F11",
+            "Full screen   F11",
             false,
         );
         right -= 42.;
@@ -610,7 +603,7 @@ impl Ui<'_> {
                 cy,
                 Action::Loop,
                 Icon::Loop,
-                "Repetir vídeo   L",
+                "Loop video   L",
                 app.prefs.looping,
             );
             right -= 65.;
@@ -618,10 +611,10 @@ impl Ui<'_> {
             right -= 24.;
         }
         let b = rect(right, cy - 16., 57., 32.);
-        if self.hit(b, Action::Speed, "Velocidad de reproducción   V") {
+        if self.hit(b, Action::Speed, "Playback speed   V") {
             c.block(b, 7., HOVER);
         }
-        let speed = format!("{}×", v.speed()).replace('.', ",");
+        let speed = format!("{}×", v.speed());
         c.text(b, &speed, 13.5, Medium, Center, SOFT);
         let audio = app.prefs.audio;
         if r.w >= 745. {
@@ -634,7 +627,7 @@ impl Ui<'_> {
                     audio.volume as f32 / 100.
                 },
                 Action::Volume,
-                "Volumen",
+                "Volume",
             );
         }
         right -= 39.;
@@ -647,7 +640,7 @@ impl Ui<'_> {
             } else {
                 Icon::Speaker
             },
-            "Silenciar   M",
+            "Mute   M",
             false,
         );
     }

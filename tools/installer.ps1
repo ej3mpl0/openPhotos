@@ -23,7 +23,7 @@ if (-not $Compiler) {
         ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     }
 }
-if (-not $Compiler) {throw 'Install Inno Setup 6.7+ with the Spanish language or use -Compiler'}
+if (-not $Compiler) {throw 'Install Inno Setup 6.7+ or use -Compiler'}
 & $Compiler "/DProductVersion=$release" (Join-Path $root 'installer\OpenPhotos.iss')
 if ($LASTEXITCODE -ne 0) {throw 'Inno Setup compilation failed'}
 $installer = Join-Path $dist "OpenPhotos-Setup-$release-x64.exe"

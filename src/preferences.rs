@@ -26,9 +26,9 @@ impl Backdrop {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Dark => "Fondo oscuro",
-            Self::White => "Fondo blanco",
-            Self::Checks => "Transparencia",
+            Self::Dark => "Dark",
+            Self::White => "White",
+            Self::Checks => "Checkerboard",
         }
     }
 }

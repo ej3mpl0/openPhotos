@@ -60,40 +60,40 @@ pub fn picker(hwnd: HWND, what: Pick) -> Result<Option<PathBuf>> {
                 let combined = wide(format!("{photos};{videos}"));
                 let photos = wide(photos);
                 let videos = wide(videos);
-                dlg.SetTitle(w!("Abrir foto o vídeo"))?;
+                dlg.SetTitle(w!("Open a photo or video"))?;
                 dlg.SetFileTypes(&[
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Fotos y vídeos"),
+                        pszName: w!("Photos and videos"),
                         pszSpec: PCWSTR(combined.as_ptr()),
                     },
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Fotos"),
+                        pszName: w!("Photos"),
                         pszSpec: PCWSTR(photos.as_ptr()),
                     },
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Vídeos"),
+                        pszName: w!("Videos"),
                         pszSpec: PCWSTR(videos.as_ptr()),
                     },
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Todos los archivos"),
+                        pszName: w!("All files"),
                         pszSpec: w!("*.*"),
                     },
                 ])?;
                 flags |= FOS_FILEMUSTEXIST;
             }
             Pick::Folder => {
-                dlg.SetTitle(w!("Abrir carpeta"))?;
+                dlg.SetTitle(w!("Open folder"))?;
                 flags |= FOS_PICKFOLDERS;
             }
             Pick::Save(suggest) => {
-                dlg.SetTitle(w!("Guardar una copia"))?;
+                dlg.SetTitle(w!("Save a copy"))?;
                 dlg.SetFileTypes(&[
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Imagen PNG"),
+                        pszName: w!("PNG image"),
                         pszSpec: w!("*.png"),
                     },
                     COMDLG_FILTERSPEC {
-                        pszName: w!("Imagen JPEG"),
+                        pszName: w!("JPEG image"),
                         pszSpec: w!("*.jpg;*.jpeg"),
                     },
                 ])?;
@@ -134,6 +134,23 @@ pub fn open_with(hwnd: HWND, path: &Path) -> Result<()> {
     unsafe { SHOpenWithDialog(Some(hwnd), &params) }
 }
 
+pub fn privacy_policy(hwnd: HWND) -> Result<()> {
+    let result = unsafe {
+        ShellExecuteW(
+            Some(hwnd),
+            w!("open"),
+            w!("https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md"),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        )
+    };
+    if result.0 as isize <= 32 {
+        return Err(E_FAIL.into());
+    }
+    Ok(())
+}
+
 pub fn wallpaper(path: &Path) -> Result<()> {
     let mut path = wide(path);
     unsafe {
@@ -159,24 +176,24 @@ pub fn properties(item: &Item) -> Properties {
             return rows;
         };
         for (label, id) in [
-            ("Captura", "System.Photo.DateTaken"),
-            ("Grabación", "System.Media.DateEncoded"),
-            ("Cámara", "System.Photo.CameraModel"),
-            ("Objetivo", "System.Photo.LensModel"),
-            ("Distancia focal", "System.Photo.FocalLength"),
-            ("Apertura", "System.Photo.FNumber"),
-            ("Exposición", "System.Photo.ExposureTime"),
+            ("Date taken", "System.Photo.DateTaken"),
+            ("Date encoded", "System.Media.DateEncoded"),
+            ("Camera", "System.Photo.CameraModel"),
+            ("Lens", "System.Photo.LensModel"),
+            ("Focal length", "System.Photo.FocalLength"),
+            ("Aperture", "System.Photo.FNumber"),
+            ("Exposure time", "System.Photo.ExposureTime"),
             ("ISO", "System.Photo.ISOSpeed"),
-            ("Latitud", "System.GPS.LatitudeDecimal"),
-            ("Longitud", "System.GPS.LongitudeDecimal"),
-            ("Fotogramas", "System.Video.FrameRate"),
-            ("Tasa de bits", "System.Video.TotalBitrate"),
-            ("Compresión", "System.Video.Compression"),
-            ("Audio", "System.Audio.EncodingBitrate"),
-            ("Canales", "System.Audio.ChannelCount"),
-            ("Autor", "System.Author"),
-            ("Modificado", "System.DateModified"),
-            ("Creado", "System.DateCreated"),
+            ("Latitude", "System.GPS.LatitudeDecimal"),
+            ("Longitude", "System.GPS.LongitudeDecimal"),
+            ("Frame rate", "System.Video.FrameRate"),
+            ("Bit rate", "System.Video.TotalBitrate"),
+            ("Compression", "System.Video.Compression"),
+            ("Audio bit rate", "System.Audio.EncodingBitrate"),
+            ("Audio channels", "System.Audio.ChannelCount"),
+            ("Author", "System.Author"),
+            ("Date modified", "System.DateModified"),
+            ("Date created", "System.DateCreated"),
         ] {
             let mut key = PROPERTYKEY::default();
             if PSGetPropertyKeyFromName(PCWSTR(wide(id).as_ptr()), &mut key).is_err() {

@@ -223,7 +223,7 @@ fn main() {
     if let Err(e) = run() {
         trace(format_args!("fatal {e}"));
         window::message(&format!(
-            "OpenPhotos no pudo completar la operación.\n\n{e}"
+            "OpenPhotos couldn't complete the operation.\n\n{e}"
         ));
         std::process::exit(1);
     }

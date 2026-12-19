@@ -1,12 +1,12 @@
 # OpenPhotos
 
-Visor local de fotos y vídeos para Windows. Puedes instalarlo para tu usuario o ejecutar **OpenPhotos.exe** directamente. Si usas la edición portátil y vas a asociarla con tipos de archivo, guarda el ejecutable en una carpeta estable.
+Visor local de fotos y vídeos para Windows. Desde la versión 1.0.1, la interfaz está en inglés. Puedes instalarlo para tu usuario o ejecutar **OpenPhotos.exe** directamente. Si usas la edición portátil y vas a asociarla con tipos de archivo, guarda el ejecutable en una carpeta estable.
 
 ## Para empezar
 
 - Arrastra un archivo o una carpeta a la ventana. También puedes pulsar **Ctrl+O** para abrir un archivo, **Ctrl+Mayús+O** para abrir una carpeta o **Ctrl+V** para pegar una captura.
 - Usa **←** y **→** para recorrer la carpeta. Pulsa **G** para ver la galería. Puedes buscar por nombre, cambiar el orden y filtrar fotos, vídeos o favoritos.
-- Con la rueda amplías el punto bajo el cursor. Arrastra para desplazar la imagen. Si prefieres pasar de foto con la rueda, actívalo en Preferencias. **Ctrl+rueda** seguirá haciendo zoom.
+- Con la rueda amplías el punto bajo el cursor. Arrastra para desplazar la imagen. Si prefieres pasar de foto con la rueda, actívalo en **Settings**. **Ctrl+rueda** seguirá haciendo zoom.
 - Haz clic en el icono de OpenPhotos para volver al inicio. **F1** abre la ayuda y **Esc** sale del modo activo o cierra la ventana.
 
 ## Atajos
@@ -50,7 +50,7 @@ Pulsa **C**. La foto izquierda queda fija y las flechas cambian la derecha. El z
 
 Pulsa **X**. Mueve la selección arrastrando el interior y cambia su tamaño desde los bordes. Arrastra fuera de la selección para dibujar otra. Las teclas **1 a 5** eligen recorte libre, cuadrado, 4:3, 3:2 o 16:9. **R** intercambia ancho y alto en los formatos rectangulares. **0** selecciona la imagen completa. **Intro** guarda una copia y **Esc** cancela.
 
-Para conservar el archivo y sus metadatos originales, usa **Guardar copia**. Las copias contienen la imagen visible con el giro y recorte aplicados. El zoom no recorta la imagen. **Ctrl+S** permite sustituir un JPEG, PNG, BMP o TIFF de una sola página tras girarlo. Se vuelve a codificar la imagen, lo que puede afectar a la calidad de un JPEG. Para vídeos y animaciones se exporta una imagen fija.
+Para conservar el archivo y sus metadatos originales, usa **Save a copy**. Las copias contienen la imagen visible con el giro y recorte aplicados. El zoom no recorta la imagen. **Ctrl+S** permite sustituir un JPEG, PNG, BMP o TIFF de una sola página tras girarlo. Se vuelve a codificar la imagen, lo que puede afectar a la calidad de un JPEG. Para vídeos y animaciones se exporta una imagen fija.
 
 ### Vídeos
 
@@ -69,8 +69,8 @@ También puedes arrastrar la barra de tiempo, ampliar un fotograma y copiarlo o 
 
 OpenPhotos guarda ajustes, rutas de favoritos y, si está activado el historial, hasta ocho rutas recientes en `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Puedes borrar o desactivar el historial desde el inicio. Estas acciones conservan tus archivos y favoritos. La galería usa las miniaturas de Windows y mantiene una caché temporal en memoria.
 
-En **Preferencias → Aplicaciones predeterminadas** puedes abrir la configuración de Windows y elegir las extensiones. Con el instalador o la edición portátil, este botón registra OpenPhotos para tu usuario. La edición MSIX utiliza la declaración de formatos del paquete. En todos los casos tú eliges el visor predeterminado.
+En **Settings → Default apps** puedes abrir la configuración de Windows y elegir las extensiones. Con el instalador o la edición portátil, este botón registra OpenPhotos para tu usuario. La edición MSIX utiliza la declaración de formatos del paquete. En todos los casos tú eliges el visor predeterminado.
 
 Para retirar la edición portátil, ejecuta `OpenPhotos.exe --unregister` antes de borrar el programa si habías activado el registro. Si usaste el instalador o la Store, desinstala desde Configuración de Windows. El instalador conserva tus ajustes y favoritos. Para eliminarlos, cierra OpenPhotos y borra el archivo de preferencias. Consulta la [política de privacidad](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md).
 
-La reproducción utiliza Media Foundation. Los formatos disponibles dependen del contenido del archivo y de los códecs de Windows. Algunas imágenes HEIC, AVIF o RAW y vídeos HEVC, MKV o WebM pueden requerir extensiones adicionales. Si un archivo no se abre, prueba **Más opciones → Abrir con…**.
+La reproducción utiliza Media Foundation. Los formatos disponibles dependen del contenido del archivo y de los códecs de Windows. Algunas imágenes HEIC, AVIF o RAW y vídeos HEVC, MKV o WebM pueden requerir extensiones adicionales. Si un archivo no se abre, prueba **More options → Open with…**.

@@ -18,6 +18,7 @@ use windows::{
         Graphics::{Dwm::*, Gdi::*},
         System::{DataExchange::COPYDATASTRUCT, LibraryLoader::GetModuleHandleW, Power::*},
         UI::{
+            Controls::MARGINS,
             HiDpi::*,
             Input::{KeyboardAndMouse::*, Touch::*},
             Shell::*,
@@ -176,6 +177,39 @@ pub fn try_forward(path: Option<&Path>) -> bool {
     }
 }
 
+// Our caption occupies the entire non-client area. Opt in explicitly so
+// DWM can round the window and draw the shadow outside the swap chain.
+// Windows handles snapping and maximizing. F11 uses a borderless popup.
+fn set_frame(hwnd: HWND, fullscreen: bool) {
+    let preference = if fullscreen {
+        DWMWCP_DONOTROUND
+    } else {
+        DWMWCP_ROUND
+    };
+    unsafe {
+        // The corner attribute is unavailable on Windows 10.
+        if DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&preference as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            size_of_val(&preference) as u32,
+        )
+        .is_ok()
+        {
+            let edge = i32::from(!fullscreen);
+            let _ = DwmExtendFrameIntoClientArea(
+                hwnd,
+                &MARGINS {
+                    cxLeftWidth: edge,
+                    cxRightWidth: edge,
+                    cyTopHeight: edge,
+                    cyBottomHeight: edge,
+                },
+            );
+        }
+    }
+}
+
 pub fn create() -> Result<HWND> {
     unsafe {
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
@@ -237,6 +271,7 @@ pub fn create() -> Result<HWND> {
             (&yes as *const u32).cast(),
             4,
         );
+        set_frame(hwnd, false);
         SetWindowPos(
             hwnd,
             None,
@@ -302,6 +337,7 @@ pub fn fullscreen(hwnd: HWND, enable: bool, saved: &mut Option<WINDOWPLACEMENT>)
             let _ = GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut mi);
             let r = mi.rcMonitor;
             SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP | WS_VISIBLE).0 as isize);
+            set_frame(hwnd, true);
             let _ = SetWindowPos(
                 hwnd,
                 None,
@@ -317,6 +353,7 @@ pub fn fullscreen(hwnd: HWND, enable: bool, saved: &mut Option<WINDOWPLACEMENT>)
                 GWL_STYLE,
                 (WS_OVERLAPPEDWINDOW | WS_VISIBLE).0 as isize,
             );
+            set_frame(hwnd, false);
             if let Some(p) = saved.take() {
                 let _ = SetWindowPlacement(hwnd, &p);
             }
@@ -484,6 +521,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 return LRESULT(1);
             }
             WM_ERASEBKGND => return LRESULT(1),
+            WM_DWMCOMPOSITIONCHANGED => set_frame(hwnd, CHROME.with_borrow(|c| c.fullscreen)),
             WM_PAINT => { let _ = ValidateRect(Some(hwnd),None); emit(Event::Paint); }
             WM_ENTERSIZEMOVE => SIZING.set(true),
             WM_EXITSIZEMOVE => { SIZING.set(false); emit(Event::Resize); }
@@ -562,5 +600,54 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             _ => return DefWindowProcW(hwnd,msg,wp,lp),
         }
         LRESULT(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "Checks the native frame on a hidden desktop window"]
+    fn native_window_corners() {
+        let hwnd = create().unwrap();
+        let read = || {
+            let mut value = DWMWCP_DEFAULT;
+            unsafe {
+                assert!(!IsWindowVisible(hwnd).as_bool());
+                DwmGetWindowAttribute(
+                    hwnd,
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    (&mut value as *mut DWM_WINDOW_CORNER_PREFERENCE).cast(),
+                    size_of_val(&value) as u32,
+                )
+                .map(|()| value)
+            }
+        };
+        match read() {
+            Err(error) if error.code() == E_INVALIDARG => {
+                // Windows 10 keeps its standard frame.
+                eprintln!("Windows does not support DWM corner preferences");
+            }
+            result => {
+                assert_eq!(result.unwrap(), DWMWCP_ROUND);
+                set_frame(hwnd, true);
+                assert_eq!(read().unwrap(), DWMWCP_DONOTROUND);
+                set_frame(hwnd, false);
+                assert_eq!(read().unwrap(), DWMWCP_ROUND);
+            }
+        }
+        let scale = dpi(hwnd);
+        let size = size(hwnd);
+        let (right, bottom) = (size.w as f32 / scale - 2., size.h as f32 / scale - 2.);
+        for (x, y, expected) in [
+            (2., 2., HTTOPLEFT),
+            (right, 2., HTTOPRIGHT),
+            (2., bottom, HTBOTTOMLEFT),
+            (right, bottom, HTBOTTOMRIGHT),
+        ] {
+            assert_eq!(hit_test(hwnd, pt(x, y)), expected);
+        }
+        close(hwnd);
     }
 }

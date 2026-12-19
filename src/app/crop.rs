@@ -31,7 +31,7 @@ impl Aspect {
 
     pub fn label(self, vertical: bool) -> &'static str {
         match self {
-            Self::Free => "Libre",
+            Self::Free => "Free",
             Self::Square => "1:1",
             Self::Classic => {
                 if vertical {

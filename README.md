@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe"><strong>Download for Windows x64</strong></a>
-  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip">Portable ZIP</a>
+  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-Setup-1.0.1-x64.exe"><strong>Download for Windows x64</strong></a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-1.0.1-windows-x64.zip">Portable ZIP</a>
   · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
   · <a href="docs/benchmarks/README.md">Benchmarks</a>
   · <a href="https://github.com/ej3mpl0/openPhotos/releases">Releases</a>
@@ -34,7 +34,7 @@ Paste screenshots, inspect camera metadata, play animated GIFs and WebPs, rotate
 
 ## Performance vs. Microsoft Photos
 
-On our test PC, a **24 MP JPEG** appeared in **103 ms** in OpenPhotos and **285 ms** in Microsoft Photos. The viewer processes used **41 MiB** and **185 MiB** of resident memory respectively. These are medians from seven launches per viewer.
+On our test PC, a **24 MP JPEG** appeared in **103 ms** in OpenPhotos 1.0.0 and **285 ms** in Microsoft Photos. The viewer processes used **41 MiB** and **185 MiB** of resident memory respectively. These are medians from seven launches per viewer.
 
 ![Time to first visible image and resident memory on Windows 11](docs/benchmarks/results.svg)
 
@@ -55,14 +55,14 @@ The first image can be a preview. Results depend on the machine, file and cache 
 
 ## Installation
 
-OpenPhotos targets x64 PCs running Windows 10 version 2004 or later. Version 1.0.0 was tested on Windows 11. **The application and installer are currently in Spanish.** The [English guide](docs/GUIDE.md) maps the controls and shortcuts.
+OpenPhotos runs on x64 PCs with Windows 10 version 2004 or later. The viewer, keyboard help, setup wizard and bundled [user guide](docs/GUIDE.md) are in English. On Windows 11 the viewer uses [native rounded corners](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) in a restored window.
 
-- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
-- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip)** includes the 1.45 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
+- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-Setup-1.0.1-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
+- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-1.0.1-windows-x64.zip)** includes the 1.45 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
 
-The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/SHA256SUMS.txt) or build from source.
+The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/SHA256SUMS.txt) or build from source.
 
-To choose which files OpenPhotos should open, go to **Preferencias → Aplicaciones predeterminadas**. Windows keeps your current defaults until you change them.
+To choose which files OpenPhotos should open, go to **Settings → Default apps**. Windows keeps your current defaults until you change them.
 
 ### Format support
 

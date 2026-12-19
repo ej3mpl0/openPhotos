@@ -31,15 +31,31 @@ The Microsoft Store distribution uses an x64 MSIX package. GitHub releases provi
    .\tools\store.ps1
    ```
 
-   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.0.0.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
+   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.0.1.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
 
 4. Upload the `.msix` file under your reserved product. [Microsoft signs MSIX packages during Store distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). This build is unsigned for local sideloading. To try the app directly, use the installer or portable ZIP.
 
-The manifest declares `runFullTrust` to run the Win32 desktop process with the current user’s permissions. Windows manages the packaged file associations. The [Spanish Store listing](listing.es-ES.json) includes a capability justification and certification notes in English, along with the localized description, keywords and captions. This JSON is an editable source for the listing text. Partner Center uses its own import format.
+The manifest declares `runFullTrust` to run the Win32 desktop process with the current user’s permissions. Windows manages the packaged file associations. The package declares English (United States). Use the [English Store listing](listing.en-US.json) for the description, feature list, keywords, captions, capability justification and certification notes. A [Spanish translation](listing.es-ES.json) is also available for localized listing copy. These JSON files are editable sources. Partner Center uses its own import format.
+
+## Partner Center properties
+
+Choose **Photo + video** with no subcategory. See [Microsoft's MSIX category list](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories).
+
+For personal information, select **Yes, my product uses personal information**. OpenPhotos reads local media and metadata, including possible embedded coordinates. It stores paths to favorites and recent files in the user's profile. The publisher does not receive those files or paths. Use the public [privacy policy](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md) for this release. If publishing a fork, review the [Microsoft Store privacy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information) and provide a policy that reflects your own build and publisher.
+
+The [hardware fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements) are optional. The following recommendations target large photos and video playback. The published benchmarks did not establish minimum RAM, GPU feature level or dedicated VRAM requirements.
+
+| Hardware | Minimum | Recommended |
+| --- | --- | --- |
+| Memory | Not specified | 8 GB |
+| DirectX | Not specified | DirectX 11 |
+| Video memory | Not specified | Not specified |
+| Processor | x64 processor | Quad-core x64 processor |
+| Graphics | Leave blank | Integrated or dedicated graphics with hardware video decoding |
 
 ## GitHub installer and ZIP
 
-Install Inno Setup 6.7 or later with Spanish language support. Run `.\tools\installer.ps1` after `build.ps1`. The script compiles the installer and updates `dist\SHA256SUMS.txt`. The installer targets the current user. The desktop shortcut and file type registration are optional.
+Install Inno Setup 6.7 or later. Run `.\tools\installer.ps1` after `build.ps1`. The script compiles the installer and updates `dist\SHA256SUMS.txt`. The installer targets the current user. The desktop shortcut and file type registration are optional.
 
 ## Screenshots and promotional material
 
@@ -51,9 +67,9 @@ npm ci --prefix store/art --ignore-scripts
 node store/art/render.mjs .local/screens dist/store/gallery
 ```
 
-An optional third argument specifies the output directory for the README images. Node.js and the fonts are only used by this publishing tool. The [background art](art/backgrounds) is included in the repository.
+An optional third argument specifies the output directory for the README images. Node.js and the fonts are only used by this publishing tool. The [background art](art/backgrounds) is included in the repository. The off-screen renderer also saves the Settings and keyboard shortcuts panels for layout review. Only the first six screenshots enter the gallery.
 
-- `01-Studio` shows six viewer features with Spanish headlines and full windows in a photography studio.
+- `01-Studio` shows six viewer features with English headlines and full windows in a photography studio.
 - `02-Night` uses a dark backdrop, closer framing and a serif headline.
 - `03-No-headlines` places the viewer in the studio scene without promotional text. All three sets are 2560 × 1440 PNGs.
 - `04-Screenshots` retains the six original 1920 × 1080 screenshots.

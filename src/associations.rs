@@ -66,8 +66,8 @@ pub fn register(enabled: bool) -> Result<()> {
     let icon = format!("\"{}\",0", exe.display());
     let command = format!("\"{}\" \"%1\"", exe.display());
     for (id, label, extensions) in [
-        ("OpenPhotos.Viewer.Photo", "Imagen de OpenPhotos", PHOTO),
-        ("OpenPhotos.Viewer.Video", "Vídeo de OpenPhotos", VIDEO),
+        ("OpenPhotos.Viewer.Photo", "OpenPhotos image", PHOTO),
+        ("OpenPhotos.Viewer.Video", "OpenPhotos video", VIDEO),
     ] {
         let class = format!(r"Software\Classes\{id}");
         if enabled {
@@ -90,7 +90,7 @@ pub fn register(enabled: bool) -> Result<()> {
     }
     if enabled {
         value(CAPS, "ApplicationName", "OpenPhotos")?;
-        value(CAPS, "ApplicationDescription", "Visor de fotos y vídeos")?;
+        value(CAPS, "ApplicationDescription", "Photo and video viewer")?;
         value(CAPS, "ApplicationIcon", &icon)?;
         value(REGISTERED, APP, CAPS)?;
     } else {
@@ -104,17 +104,14 @@ pub fn register(enabled: bool) -> Result<()> {
 }
 
 pub fn default_apps(hwnd: HWND) -> Result<()> {
-    register(true)?;
-    let result = unsafe {
-        ShellExecuteW(
-            Some(hwnd),
-            w!("open"),
-            w!("ms-settings:defaultapps"),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        )
+    let settings = if packaged() {
+        w!("ms-settings:defaultapps")
+    } else {
+        register(true)?;
+        w!("ms-settings:defaultapps?registeredAppUser=OpenPhotos.Viewer")
     };
+    let result =
+        unsafe { ShellExecuteW(Some(hwnd), w!("open"), settings, None, None, SW_SHOWNORMAL) };
     if result.0 as usize <= 32 {
         return Err(E_FAIL.into());
     }

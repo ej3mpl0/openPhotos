@@ -44,6 +44,7 @@ pub enum Action {
     History,
     Wheel,
     Defaults,
+    Privacy,
     Grid,
     Strip,
     Info,
@@ -405,7 +406,7 @@ impl Ui<'_> {
         let compact = r.w < 820.;
         let wordmark = home || !compact;
         let mark = rect(12., 7., if wordmark { 156. } else { 36. }, 38.);
-        if !home && self.hit(mark, Action::Home, "Inicio") {
+        if !home && self.hit(mark, Action::Home, "Home") {
             c.block(mark, 7., HOVER);
         }
         c.bitmap(&c.logo, rect(17., cy - 13., 26., 26.), 0, false);
@@ -427,7 +428,7 @@ impl Ui<'_> {
                 cy,
                 Action::Open,
                 if view { Icon::Folder } else { Icon::Photo },
-                "Abrir archivo   Ctrl+O",
+                "Open file   Ctrl+O",
                 false,
             );
             left += 57.;
@@ -435,18 +436,15 @@ impl Ui<'_> {
         let mut x = r.w;
         let mut max_rect = Rect::default();
         if !app.fullscreen {
+            let (maximize_icon, maximize_tip) = if window::zoomed(app.hwnd) {
+                (Icon::Restore, "Restore down")
+            } else {
+                (Icon::Maximize, "Maximize")
+            };
             for (a, i, tip) in [
-                (Action::Close, Icon::Close, "Cerrar"),
-                (
-                    Action::Maximize,
-                    if window::zoomed(app.hwnd) {
-                        Icon::Restore
-                    } else {
-                        Icon::Maximize
-                    },
-                    "Maximizar o restaurar",
-                ),
-                (Action::Minimize, Icon::Minimize, "Minimizar"),
+                (Action::Close, Icon::Close, "Close"),
+                (Action::Maximize, maximize_icon, maximize_tip),
+                (Action::Minimize, Icon::Minimize, "Minimize"),
             ] {
                 x -= 45.;
                 let b = rect(x, 0., 45., r.h - 1.);
@@ -471,16 +469,16 @@ impl Ui<'_> {
         x -= 10.;
         if home {
             x -= 38.;
+            self.btn(x, cy, Action::Settings, Icon::Settings, "Settings", false);
+            x -= 38.;
             self.btn(
                 x,
                 cy,
-                Action::Settings,
-                Icon::Settings,
-                "Preferencias",
+                Action::Help,
+                Icon::Help,
+                "Keyboard shortcuts   F1",
                 false,
             );
-            x -= 38.;
-            self.btn(x, cy, Action::Help, Icon::Help, "Atajos   F1", false);
             if !app.recent.is_empty() {
                 x -= 38.;
                 self.btn(
@@ -488,13 +486,13 @@ impl Ui<'_> {
                     cy,
                     Action::Favorites,
                     Icon::Heart,
-                    "Todos los favoritos   Ctrl+L",
+                    "All favorites   Ctrl+L",
                     false,
                 );
             }
         } else {
             x -= 38.;
-            self.btn(x, cy, Action::More, Icon::More, "Más opciones", false);
+            self.btn(x, cy, Action::More, Icon::More, "More options", false);
             if app.crop.is_some() {
                 x -= 38.;
                 self.btn(
@@ -502,12 +500,12 @@ impl Ui<'_> {
                     cy,
                     Action::Copy,
                     Icon::Copy,
-                    "Copiar recorte   Ctrl+C",
+                    "Copy selection   Ctrl+C",
                     false,
                 );
             } else if view {
                 x -= 38.;
-                self.btn(x, cy, Action::Info, Icon::Info, "Información   I", app.info);
+                self.btn(x, cy, Action::Info, Icon::Info, "File info   I", app.info);
                 if let Some(item) = app.catalog.current()
                     && !item.virtual_image()
                 {
@@ -518,7 +516,7 @@ impl Ui<'_> {
                         cy,
                         Action::Star,
                         if star { Icon::HeartFull } else { Icon::Heart },
-                        "Favorito   A",
+                        "Favorite   A",
                         star,
                     );
                     if !compact {
@@ -528,7 +526,7 @@ impl Ui<'_> {
                             cy,
                             Action::Trash,
                             Icon::Delete,
-                            "Enviar a la papelera   Supr",
+                            "Move to Recycle Bin   Del",
                             false,
                         );
                     }
@@ -540,7 +538,7 @@ impl Ui<'_> {
                     cy,
                     Action::Favorites,
                     Icon::Heart,
-                    "Todos los favoritos   Ctrl+L",
+                    "All favorites   Ctrl+L",
                     app.catalog.collection,
                 );
                 x -= 38.;
@@ -549,16 +547,16 @@ impl Ui<'_> {
                     cy,
                     Action::Folder,
                     Icon::Folder,
-                    "Abrir otra carpeta   Ctrl+Mayús+O",
+                    "Open another folder   Ctrl+Shift+O",
                     false,
                 );
             }
             let title = if app.crop.is_some() {
-                format!("Recortar   ·   {}", app.label())
+                format!("Crop   ·   {}", app.label())
             } else if view {
                 app.label()
             } else {
-                "Galería".into()
+                "Gallery".into()
             };
             let span = (x - left - 18.).max(1.);
             let width = (c.width(&title, 14., Medium) + 8.).min(span);
@@ -667,7 +665,7 @@ pub fn bytes(n: u64) -> String {
         }
     }
     if size < 100. {
-        format!("{size:.1} {unit}").replace('.', ",")
+        format!("{size:.1} {unit}")
     } else {
         format!("{size:.0} {unit}")
     }
@@ -679,5 +677,20 @@ pub fn time(seconds: f64) -> String {
         format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
     } else {
         format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn english_labels_and_file_sizes() {
+        assert_eq!(Filter::All.label(), "All");
+        assert_eq!(Filter::Stars.label(), "Favorites");
+        assert_eq!(Order::Name.label(), "Name");
+        assert_eq!(Aspect::Free.label(false), "Free");
+        assert_eq!(bytes(1536), "1.5 KB");
+        assert_eq!(bytes(2_621_440), "2.5 MB");
     }
 }

@@ -55,10 +55,11 @@ impl Ui<'_> {
             } else {
                 91.
             };
-        let heading = if w < 800. || compact { 34. } else { 46. };
+        // Keep the longer English title clear of the prints in narrow windows.
+        let heading = if w < 980. || compact { 34. } else { 46. };
         c.text(
             rect(x - 2., y, w - x * 2., heading + 16.),
-            "Fotos y vídeos",
+            "Photos and videos",
             heading,
             Display,
             Left,
@@ -67,7 +68,7 @@ impl Ui<'_> {
         let caption = y + heading + if compact { 13. } else { 22. };
         c.text(
             rect(x, caption, w - x * 2., 26.),
-            "Arrastra aquí un archivo o una carpeta",
+            "Drop a file or folder here",
             if compact { 14. } else { 16. },
             Regular,
             Left,
@@ -79,7 +80,7 @@ impl Ui<'_> {
             rect(x, actions, 154., h),
             Action::Open,
             Some(Icon::Photo),
-            "Abrir archivo",
+            "Open file",
             true,
             "Ctrl+O",
         );
@@ -87,9 +88,9 @@ impl Ui<'_> {
             rect(x + 165., actions, 157., h),
             Action::Folder,
             Some(Icon::Folder),
-            "Abrir carpeta",
+            "Open folder",
             false,
-            "Ctrl+Mayús+O",
+            "Ctrl+Shift+O",
         );
         if paste {
             self.paste_link(rect(x, actions + h + 16., 234., 32.));
@@ -97,12 +98,19 @@ impl Ui<'_> {
         let base = area.bottom();
         if history {
             let y = base + if compact { 0. } else { 14. };
-            c.text(rect(x, y, 230., 30.), "Recientes", 19., Display, Left, INK);
+            c.text(
+                rect(x, y, 230., 30.),
+                "Recent files",
+                19.,
+                Display,
+                Left,
+                INK,
+            );
             let clear = rect(w - x - 128., y, 128., 30.);
-            let hover = self.hit(clear, Action::Forget, "Quitar el historial de OpenPhotos");
+            let hover = self.hit(clear, Action::Forget, "Clear recent files in OpenPhotos");
             c.text(
                 clear,
-                "Borrar historial",
+                "Clear history",
                 13.,
                 Medium,
                 Right,
@@ -138,12 +146,12 @@ impl Ui<'_> {
                 self.paste_link(rect(x, cy - 16., 236., 32.));
             } else {
                 let favorites = rect(x, cy - 16., 218., 32.);
-                let hot = self.hit(favorites, Action::Favorites, "Todos los favoritos");
+                let hot = self.hit(favorites, Action::Favorites, "All favorites");
                 let color = if hot { ACCENT } else { MUTED };
                 draw(c, Icon::Heart, pt(x + 10., cy), 18., color);
                 c.text(
                     rect(x + 28., cy - 14., 68., 28.),
-                    "Favoritos",
+                    "Favorites",
                     13.5,
                     Medium,
                     Left,
@@ -153,12 +161,12 @@ impl Ui<'_> {
             }
             if w > 610. {
                 let keys = rect(w - x - 134., cy - 16., 134., 32.);
-                let hover = self.hit(keys, Action::Help, "Atajos de teclado");
+                let hover = self.hit(keys, Action::Help, "Keyboard shortcuts");
                 let color = if hover { ACCENT } else { MUTED };
                 draw(c, Icon::Keyboard, pt(keys.x + 10., cy), 19., color);
                 c.text(
                     rect(keys.x + 28., cy - 14., 110., 28.),
-                    "Ver atajos",
+                    "Shortcuts",
                     13.5,
                     Medium,
                     Left,
@@ -170,12 +178,12 @@ impl Ui<'_> {
     }
 
     fn paste_link(&mut self, r: Rect) {
-        let hot = self.hit(r, Action::Paste, "Pegar captura, imagen o archivo");
+        let hot = self.hit(r, Action::Paste, "Paste a screenshot, image, or file");
         let color = if hot { ACCENT } else { SOFT };
         draw(self.c, Icon::Paste, pt(r.x + 9., r.cy()), 17., color);
         self.c.text(
             rect(r.x + 26., r.y, 151., r.h),
-            "Pegar del portapapeles",
+            "Paste from clipboard",
             13.,
             Medium,
             Left,

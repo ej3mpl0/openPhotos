@@ -1,32 +1,30 @@
-# OpenPhotos privacy policy
+# OpenPhotos Privacy Policy
+Published by Ejemplo · December 19, 2026
 
-**Version 1.0.0 · December 19, 2026 · Published by Ejemplo**
+OpenPhotos is a local photo and video viewer for Windows. It works offline without an account. It has no ads, analytics or tracking. OpenPhotos does not upload your files, sell your information or send your viewing history to the publisher.
 
-[Español](docs/es-ES/privacy.md)
+## What the app accesses
 
-OpenPhotos is a local viewer for Windows. You can use it offline without an account. It includes no ads, analytics, telemetry or cloud storage. The publisher does not receive your photos, videos, metadata or viewing history.
+When you open a file or folder, OpenPhotos reads the folder contents, nearby media and thumbnails to support browsing and playback. File names, images and videos may identify people. File information can include dates, authors, camera details and GPS coordinates embedded in a file. OpenPhotos does not request your device's location.
 
-## Files and clipboard
+When you paste, the app reads the relevant image, file or text from the Windows clipboard. When you copy, it places the selected image, video frame, path or text on the clipboard.
 
-When you open a file, OpenPhotos reads the contents of its folder so you can browse it. It may read nearby files, thumbnails and metadata to prepare navigation and show photo details. It does not create an online library. Saving changes, renaming files, moving files to the Recycle Bin and changing the desktop wallpaper require user action.
+## What stays on your device
 
-Paste reads the image or file you copied. Copy can place an image, a video frame or a path on the Windows clipboard. Windows clipboard history and sync depend on your system settings.
+OpenPhotos stores preferences, window position, favorite file paths and up to eight recent paths in `openphotos.ini`. Recent history is on by default. File paths may include personal names. The file is stored as plain text in your Windows user profile by default. It relies on Windows file permissions and is not separately encrypted by the app. In-memory previews are released when the app closes.
 
-## Data stored on your PC
+## Your controls
 
-OpenPhotos saves your preferences, window position, paths to favorites and, if history is enabled, up to eight recent paths. Paths can contain personal folder names. These settings are saved as plain text in your user profile.
+Use **Clear history** on the home screen or turn off **Remember recent files** in Settings. Press **A** to remove a favorite. Settings and saved paths remain until you change, clear or reset them. You can reset the Store app in Windows Settings or close the desktop version and delete its settings file. Clearing these records leaves your media intact.
 
-- The installer and portable versions use `%LOCALAPPDATA%\OpenPhotos\openphotos.ini` by default. Setting `OPENPHOTOS_HOME` selects a different directory.
-- Windows may redirect local files to package-specific storage for the MSIX version. You can reset the app’s data in Windows Settings.
-- You can turn off or clear history on the home screen. To remove a favorite, open it and press **A**. To remove all portable or installer preferences, close the viewer and delete `openphotos.ini`. Your media files are unaffected.
-- OpenPhotos keeps a temporary cache in memory. Windows may keep its own thumbnails, recent items and system logs. If you opt into diagnostics by setting `OPENPHOTOS_TRACE`, the local log at the path you supply can include information about opened files.
+For the installer and portable editions, the default path is `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. You can set `OPENPHOTOS_HOME` to use a different directory. Windows may redirect the Store edition's settings to local package storage. If you enable `OPENPHOTOS_TRACE`, a local log with technical details such as playback times, image dimensions and errors remains at the path you choose until you delete it.
 
-## Windows integration
+## Other services
 
-Optional file associations apply to the current user. Windows manages the associations for MSIX packages. Windows Settings controls your choice of default apps.
-
-Opening files from a synced folder or network drive, or handing a file to another application using **Open with**, may cause Windows or another provider to access the network. Those services have their own data practices.
+Windows may keep thumbnails, recent items and clipboard history. Synced folders, network drives, clipboard sync and files you open in another app are subject to the settings and policies of those services. A link in Settings opens this policy on GitHub in your browser. GitHub handles that visit under its own privacy policy.
 
 ## Contact
 
-Reach the OpenPhotos team through the [project issue tracker](https://github.com/ej3mpl0/openPhotos/issues). Reports are public. Please remove private images, personal paths and sensitive information before posting.
+For questions, visit [the OpenPhotos issue tracker](https://github.com/ej3mpl0/openPhotos/issues). Reports are public. Please leave out private media, personal paths and sensitive information.
+
+[Español](https://github.com/ej3mpl0/openPhotos/blob/main/docs/es-ES/privacy.md)

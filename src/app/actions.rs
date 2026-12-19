@@ -40,7 +40,7 @@ impl App {
         match shell::picker(self.hwnd, kind) {
             Ok(Some(path)) => self.open(c, path),
             Ok(None) => {}
-            Err(_) => self.toast("No se pudo abrir el selector"),
+            Err(_) => self.toast("Couldn't open the file dialog"),
         }
     }
     fn paste(&mut self, c: &Canvas) {
@@ -48,7 +48,7 @@ impl App {
             Ok(Pasted::File(path)) => self.open(c, path),
             Ok(Pasted::Image(pic)) => {
                 let Ok(image) = Image::upload(c, pic) else {
-                    self.toast("No se pudo mostrar la imagen");
+                    self.toast("Couldn't display the image");
                     return;
                 };
                 self.reset();
@@ -64,7 +64,7 @@ impl App {
                 self.activate(c);
                 self.depot.insert(item, image);
             }
-            Err(_) => self.toast("Copia una imagen o un archivo para pegarlo aquí"),
+            Err(_) => self.toast("Copy an image or file before pasting here"),
         }
     }
 
@@ -98,7 +98,7 @@ impl App {
     }
     fn edit(&mut self, c: &Canvas, action: Action) {
         if self.editing.is_some() {
-            self.toast("Espera a que termine la operación");
+            self.toast("Wait for the current operation to finish");
             return;
         }
         if self.mode != Mode::View {
@@ -115,13 +115,13 @@ impl App {
                     .path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .unwrap_or("Imagen");
-                let suggested = format!("{name} - copia.png");
+                    .unwrap_or("Image");
+                let suggested = format!("{name} - copy.png");
                 let path = match shell::picker(self.hwnd, Pick::Save(&suggested)) {
                     Ok(Some(path)) => path,
                     Ok(None) => return,
                     Err(_) => {
-                        self.toast("No se pudo abrir el selector");
+                        self.toast("Couldn't open the file dialog");
                         return;
                     }
                 };
@@ -130,7 +130,7 @@ impl App {
                         && std::fs::canonicalize(&path).ok()
                             == std::fs::canonicalize(&item.path).ok()
                 {
-                    self.toast("Elige otro nombre para conservar el original");
+                    self.toast("Choose a different name to keep the original");
                     return;
                 }
                 Target::Copy(path)
@@ -138,7 +138,7 @@ impl App {
             _ => return,
         };
         let Ok(source) = self.source(c, &item) else {
-            self.toast("La imagen aún no está lista");
+            self.toast("The image isn't ready yet");
             return;
         };
         let job = Edit {
@@ -151,9 +151,9 @@ impl App {
         let (send, recv) = mpsc::channel();
         self.editing = Some(recv);
         self.toast(if action == Action::Copy {
-            "Copiando…"
+            "Copying…"
         } else {
-            "Guardando…"
+            "Saving…"
         });
         std::thread::Builder::new()
             .name("export".into())
@@ -178,9 +178,9 @@ impl App {
         match result {
             Ok(Output::Clipboard { png, dib }) => {
                 if clipboard::copy_image(self.hwnd, &png, &dib).is_ok() {
-                    self.toast("Imagen copiada");
+                    self.toast("Image copied");
                 } else {
-                    self.toast("El portapapeles está ocupado");
+                    self.toast("The clipboard is busy");
                 }
             }
             Ok(Output::Saved { path, replaced }) => {
@@ -189,15 +189,15 @@ impl App {
                         self.view = View::default();
                         self.open(c, path);
                     }
-                    self.toast("Giro guardado");
+                    self.toast("Rotation saved");
                 } else {
                     self.crop = None;
-                    self.toast(format!("Copia guardada  ·  {}", catalog::name(&path)));
+                    self.toast(format!("Copy saved  ·  {}", catalog::name(&path)));
                 }
             }
             Err(err) => {
                 trace(format_args!("export error {:?}", err.code()));
-                self.toast("No se pudo completar la operación. El original se conserva.");
+                self.toast("Couldn't finish the operation. The original is unchanged.");
             }
         }
     }
@@ -209,7 +209,7 @@ impl App {
         if popup == Popup::Confirm(Action::Defaults) {
             self.dismiss();
             if crate::associations::default_apps(self.hwnd).is_err() {
-                self.toast("No se pudo abrir la configuración de Windows");
+                self.toast("Couldn't open Windows Settings");
             }
             return;
         }
@@ -231,7 +231,7 @@ impl App {
         if Item::file(item.path.clone()) != item {
             self.dismiss();
             self.scan_folder();
-            self.toast("El archivo ha cambiado. Revisa la selección.");
+            self.toast("The file has changed. Check your selection.");
             return;
         }
         match popup {
@@ -248,16 +248,16 @@ impl App {
                         if grid {
                             self.grid(c);
                         }
-                        self.toast("Nombre actualizado");
+                        self.toast("File renamed");
                     }
                     Err(e) => {
                         if self.mode == Mode::View {
                             self.activate(c);
                         }
                         self.toast(if e.code() == E_INVALIDARG {
-                            "Nombre de archivo no válido"
+                            "Invalid file name"
                         } else {
-                            "Ese nombre ya existe o el archivo está en uso"
+                            "That name is taken or the file is in use"
                         });
                     }
                 }
@@ -287,23 +287,23 @@ impl App {
                         }
                         self.scan_folder();
                         self.save_later();
-                        self.toast("En la papelera    ·    Ctrl+Z para restaurar");
+                        self.toast("Moved to the Recycle Bin    ·    Ctrl+Z to restore");
                     }
                     Err(e) => {
                         trace(format_args!("recycle error {:?}", e.code()));
                         if self.mode == Mode::View {
                             self.activate(c);
                         }
-                        self.toast("No se pudo enviar el archivo a la papelera");
+                        self.toast("Couldn't move this file to the Recycle Bin");
                     }
                 }
             }
             Popup::Confirm(Action::Wallpaper) => {
                 self.dismiss();
                 self.toast(if shell::wallpaper(&item.path).is_ok() {
-                    "Fondo de escritorio actualizado"
+                    "Desktop background updated"
                 } else {
-                    "No se pudo establecer el fondo de escritorio"
+                    "Couldn't set the desktop background"
                 });
             }
             Popup::Confirm(Action::Save) => {
@@ -324,13 +324,13 @@ impl App {
     }
     fn undo(&mut self, c: &Canvas) {
         let Some(undo) = self.undo.take() else {
-            self.toast("No hay archivos para restaurar");
+            self.toast("No files to restore");
             return;
         };
         if let Err(e) = undo.shell.restore(self.hwnd, &undo.item.path) {
             trace(format_args!("restore error {:?}", e.code()));
             self.undo = Some(undo);
-            self.toast("No se pudo restaurar. Comprueba el nombre de destino.");
+            self.toast("Couldn't restore the file. Check for a name conflict.");
             return;
         }
         if undo.star {
@@ -341,7 +341,7 @@ impl App {
         } else {
             self.refresh_at = Some(after(300));
         }
-        self.toast("Archivo restaurado");
+        self.toast("File restored");
     }
     pub(super) fn zoom(&mut self, c: &Canvas, p: Point, factor: f32, smooth: bool) {
         if self.crop.is_some() || self.mode != Mode::View {
@@ -425,9 +425,9 @@ impl App {
         }
         self.slide_timer();
         let msg = if start {
-            format!("Presentación  ·  {} s entre fotos", self.prefs.interval)
+            format!("Slideshow  ·  {} s between photos", self.prefs.interval)
         } else {
-            "Presentación detenida".into()
+            "Slideshow stopped".into()
         };
         self.toast(msg);
     }
@@ -474,10 +474,15 @@ impl App {
                 });
             }
             Settings => self.popup(Popup::Settings),
+            Privacy => {
+                if shell::privacy_policy(self.hwnd).is_err() {
+                    self.toast("Couldn't open the privacy policy in your browser");
+                }
+            }
             Defaults if crate::associations::packaged() => {
                 self.dismiss();
                 if crate::associations::default_apps(self.hwnd).is_err() {
-                    self.toast("No se pudo abrir la configuración de Windows");
+                    self.toast("Couldn't open Windows Settings");
                 }
             }
             Defaults => self.popup(Popup::Confirm(Defaults)),
@@ -574,9 +579,9 @@ impl App {
                     }
                     self.save_later();
                     self.toast(if added {
-                        "Añadido a favoritos"
+                        "Added to favorites"
                     } else {
-                        "Quitado de favoritos"
+                        "Removed from favorites"
                     });
                 }
             }
@@ -593,7 +598,7 @@ impl App {
                     self.slide_timer();
                     self.view = View::default();
                     self.step(c, 1);
-                    self.toast("Izquierda fija   ·   ← y → cambian la derecha");
+                    self.toast("Left photo pinned   ·   Use ← and → to browse on the right");
                 }
             }
             Zoom(step) => self.zoom(c, self.layout(c).image.center(), 1.25f32.powi(step), true),
@@ -646,7 +651,7 @@ impl App {
                     self.aspect = aspect;
                     self.vertical = vertical;
                 } else {
-                    self.toast("La imagen es demasiado pequeña para este formato");
+                    self.toast("The image is too small for this aspect ratio");
                 }
             }
             CancelCrop => {
@@ -666,9 +671,9 @@ impl App {
                 if let Some(i) = local {
                     self.toast(
                         if clipboard::copy_text(self.hwnd, &i.path.to_string_lossy()).is_ok() {
-                            "Ruta copiada"
+                            "Path copied"
                         } else {
-                            "No se pudo copiar la ruta"
+                            "Couldn't copy the path"
                         },
                     );
                 }
@@ -679,7 +684,7 @@ impl App {
                 if let Some(i) = local
                     && shell::reveal(&i.path).is_err()
                 {
-                    self.toast("No se pudo abrir el Explorador");
+                    self.toast("Couldn't open File Explorer");
                 }
             }
             OpenWith => {
@@ -710,7 +715,7 @@ impl App {
             Interval(delta) => {
                 self.prefs.interval = (self.prefs.interval as i32 + delta).clamp(1, 60) as u32;
                 if self.slideshow {
-                    self.toast(format!("Intervalo  ·  {} s", self.prefs.interval));
+                    self.toast(format!("Interval  ·  {} s", self.prefs.interval));
                 }
                 self.slide_timer();
                 self.save_later();
@@ -723,7 +728,7 @@ impl App {
             Play => {
                 if let Some(v) = &mut self.video {
                     if v.toggle().is_err() {
-                        self.toast("No se pudo cambiar la reproducción");
+                        self.toast("Couldn't change playback");
                     } else {
                         trace(format_args!(
                             "playing={} position={:.2}",
@@ -759,7 +764,7 @@ impl App {
                         .find(|r| *r > v.speed() + 0.001)
                         .unwrap_or(0.5);
                     if v.set_speed(speed).is_err() {
-                        self.toast("Esta velocidad no está disponible");
+                        self.toast("This playback speed isn't available");
                     }
                 }
             }
@@ -768,7 +773,7 @@ impl App {
     }
     pub(super) fn close(&mut self) {
         if self.editing.is_some() {
-            self.toast("Termina la operación antes de cerrar");
+            self.toast("Wait for the operation to finish before closing");
         } else {
             self.exiting = true;
         }

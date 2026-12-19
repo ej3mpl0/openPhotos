@@ -66,14 +66,14 @@ try {
             [void]$terms.AppendLine().AppendLine([IO.File]::ReadAllText($file.FullName).Trim())
         }
     }
-    $notices = Join-Path $out 'LICENCIAS.txt'
+    $notices = Join-Path $out 'LICENSES.txt'
     [IO.File]::WriteAllText($notices, $terms.ToString(), [Text.Encoding]::UTF8)
-    $credits = Join-Path $out 'CREDITOS.md'
-    $guide = Join-Path $out 'GUIA.md'
-    $privacy = Join-Path $out 'PRIVACIDAD.md'
-    Copy-Item -LiteralPath 'docs\es-ES\privacy.md' -Destination $privacy -Force
-    Copy-Item -LiteralPath 'docs\es-ES\photos.md' -Destination $credits -Force
-    Copy-Item -LiteralPath 'docs\es-ES\guide.md' -Destination $guide -Force
+    $credits = Join-Path $out 'CREDITS.md'
+    $guide = Join-Path $out 'GUIDE.md'
+    $privacy = Join-Path $out 'PRIVACY.md'
+    Copy-Item -LiteralPath 'PRIVACY.md' -Destination $privacy -Force
+    Copy-Item -LiteralPath 'assets\CREDITS.md' -Destination $credits -Force
+    Copy-Item -LiteralPath 'docs\GUIDE.md' -Destination $guide -Force
 
     $build = Get-ChildItem -LiteralPath (Join-Path $info.target_directory 'release\build') -Directory -Filter 'openphotos-*' |
         ForEach-Object {Join-Path $_.FullName 'out\OpenPhotos-300.png'} |

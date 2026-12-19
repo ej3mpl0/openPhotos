@@ -224,7 +224,7 @@ impl App {
     }
     pub fn label(&self) -> String {
         match self.catalog.current() {
-            Some(file) if file.virtual_image() => "Portapapeles".into(),
+            Some(file) if file.virtual_image() => "Clipboard".into(),
             Some(file) => file.name(),
             None => "OpenPhotos".into(),
         }
@@ -283,7 +283,7 @@ impl App {
             window::placement(self.hwnd)
         };
         if self.prefs.save().is_err() {
-            self.toast("No se pudieron guardar las preferencias");
+            self.toast("Couldn't save settings");
         }
     }
     fn reveal_controls(&mut self) {
@@ -340,7 +340,7 @@ impl App {
         let title = match self.mode {
             Mode::Home => "OpenPhotos".into(),
             Mode::View => format!("{}  —  OpenPhotos", self.label()),
-            Mode::Grid => format!("{}  —  Galería  —  OpenPhotos", self.catalog.title()),
+            Mode::Grid => format!("{}  —  Gallery  —  OpenPhotos", self.catalog.title()),
         };
         window::title(self.hwnd, &title);
     }
@@ -397,7 +397,7 @@ impl App {
     pub fn open(&mut self, c: &Canvas, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         if !path.exists() {
-            self.toast("El archivo o la carpeta ya no está disponible");
+            self.toast("This file or folder is no longer available");
             return;
         }
         let folder = path.is_dir();
@@ -465,7 +465,7 @@ impl App {
         let changed = old.as_ref() != self.catalog.current();
         if changed && !initial && matches!(self.popup, Some(Popup::Confirm(_) | Popup::Rename)) {
             self.popup = None;
-            self.toast("La selección ha cambiado");
+            self.toast("The selection has changed");
         }
         if self.mode == Mode::View {
             if self.catalog.len() == 0 {
@@ -571,8 +571,7 @@ impl App {
     }
     fn video_error(&mut self) {
         self.video = None;
-        self.error =
-            Some("El archivo está dañado o Windows no dispone del códec necesario.".into());
+        self.error = Some("The file may be damaged or Windows may need a codec.".into());
         self.slide_timer();
         self.dirty = true;
     }
@@ -746,7 +745,7 @@ impl App {
     pub fn restore(&mut self, c: &Canvas) {
         if self.mode == Mode::View && self.catalog.current().is_some_and(Item::virtual_image) {
             self.home();
-            self.toast("Vuelve a pegar la imagen del portapapeles");
+            self.toast("Paste the image from the clipboard again");
         } else if self.mode == Mode::View {
             let pause = self.pause_on_ready;
             self.activate(c);
@@ -810,7 +809,7 @@ impl App {
             self.scanning = false;
             match result {
                 Ok(items) => self.apply_scan(c, items),
-                Err(_) => self.toast("No se pudo leer la carpeta"),
+                Err(_) => self.toast("Couldn't read this folder"),
             }
         }
         if let Some((item, rows)) = self.details.take()

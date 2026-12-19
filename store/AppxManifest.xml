@@ -8,31 +8,31 @@
   <Properties>
     <DisplayName>OpenPhotos</DisplayName>
     <PublisherDisplayName/>
-    <Description>Visor local de fotos y vídeos para Windows.</Description>
+    <Description>A local photo and video viewer for Windows.</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Resources>
-    <Resource Language="es-ES"/>
+    <Resource Language="en-US"/>
   </Resources>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
   </Dependencies>
   <Applications>
     <Application Id="OpenPhotos" Executable="OpenPhotos.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="OpenPhotos" Description="Visor local de fotos y vídeos"
+      <uap:VisualElements DisplayName="OpenPhotos" Description="View photos and videos"
                           Square150x150Logo="Assets\Square150x150Logo.png"
                           Square44x44Logo="Assets\Square44x44Logo.png"
                           BackgroundColor="transparent"/>
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="openphotosimages">
-            <uap:DisplayName>Imagen de OpenPhotos</uap:DisplayName>
+            <uap:DisplayName>OpenPhotos image</uap:DisplayName>
             <uap:SupportedFileTypes/>
           </uap:FileTypeAssociation>
         </uap:Extension>
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="openphotosvideos">
-            <uap:DisplayName>Vídeo de OpenPhotos</uap:DisplayName>
+            <uap:DisplayName>OpenPhotos video</uap:DisplayName>
             <uap:SupportedFileTypes/>
           </uap:FileTypeAssociation>
         </uap:Extension>

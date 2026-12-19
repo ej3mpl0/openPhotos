@@ -57,9 +57,9 @@ impl Ui<'_> {
         let name = cat.title();
         let count = cat.len();
         let count_label = if count == 1 {
-            "1 archivo".to_owned()
+            "1 file".to_owned()
         } else {
-            format!("{count} archivos")
+            format!("{count} files")
         };
         let max_title = (w - if small { 213. } else { 456. }).max(100.);
         let tw = (c.width(&name, 25., Display) + 4.).min(max_title);
@@ -79,7 +79,7 @@ impl Ui<'_> {
             if small { 175. } else { 243. },
             35.,
         );
-        self.hit(search, Action::Search, "Buscar en esta carpeta   Ctrl+F");
+        self.hit(search, Action::Search, "Search this folder   Ctrl+F");
         c.block(search, 8., BAR);
         c.stroke(search, 8., 1., if app.search { ACCENT } else { LINE });
         draw(c, Icon::Search, pt(search.x + 18., search.cy()), 17., MUTED);
@@ -87,7 +87,7 @@ impl Ui<'_> {
         if cat.query.is_empty() && !app.search {
             c.text(
                 text,
-                if small { "Buscar" } else { "Buscar por nombre" },
+                if small { "Search" } else { "Search by name" },
                 13.,
                 Regular,
                 Left,
@@ -98,7 +98,7 @@ impl Ui<'_> {
         }
         if !cat.query.is_empty() {
             let b = rect(search.right() - 29., search.y + 5., 24., 25.);
-            let hover = self.hit(b, Action::ClearSearch, "Borrar búsqueda");
+            let hover = self.hit(b, Action::ClearSearch, "Clear search");
             draw(
                 c,
                 Icon::Close,
@@ -154,7 +154,7 @@ impl Ui<'_> {
             cy,
             Action::Tile(1),
             Icon::Plus,
-            "Miniaturas más grandes   +",
+            "Larger thumbnails   +",
             false,
         );
         self.btn(
@@ -162,12 +162,12 @@ impl Ui<'_> {
             cy,
             Action::Tile(-1),
             Icon::Minus,
-            "Miniaturas más pequeñas   −",
+            "Smaller thumbnails   −",
             false,
         );
         self.divider(end - 80., cy, 17.);
         let sort = rect(end - 215., cy - 16., 126., 32.);
-        let hover = self.hit(sort, Action::Sort, "Ordenar");
+        let hover = self.hit(sort, Action::Sort, "Sort by");
         if hover {
             c.block(sort, 7., RAISED);
         }
@@ -184,24 +184,24 @@ impl Ui<'_> {
         if count == 0 {
             let empty = cat.items.is_empty();
             let title = if app.scanning {
-                "Cargando…"
+                "Loading…"
             } else if empty && cat.collection {
-                "Aún no hay favoritos"
+                "No favorites yet"
             } else if empty {
-                "No hay fotos ni vídeos"
+                "No photos or videos"
             } else if cat.filter == Filter::Stars && cat.query.is_empty() {
-                "Aún no hay favoritos"
+                "No favorites yet"
             } else {
-                "Sin coincidencias"
+                "No matches"
             };
             let sub = if empty && cat.collection {
-                "Pulsa A en el visor para añadir una foto o un vídeo."
+                "Open a photo or video and press A to add it to favorites."
             } else if empty {
-                "Prueba con otra carpeta."
+                "Try a different folder."
             } else if cat.filter == Filter::Stars && cat.query.is_empty() {
-                "Pulsa A sobre una foto o un vídeo para marcarlo."
+                "Press A to add the selected photo or video to favorites."
             } else {
-                "Prueba con otro nombre o quita los filtros."
+                "Try another name or clear the filters."
             };
             let y = grid.area.cy();
             draw(
@@ -237,9 +237,9 @@ impl Ui<'_> {
                     },
                     None,
                     if empty {
-                        "Abrir carpeta"
+                        "Open folder"
                     } else {
-                        "Quitar filtros"
+                        "Clear filters"
                     },
                     false,
                     "",

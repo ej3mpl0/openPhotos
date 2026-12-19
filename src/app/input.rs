@@ -356,7 +356,7 @@ impl App {
                 }
                 VK_UP | VK_DOWN if self.video.is_some() => {
                     self.volume(self.prefs.audio.volume as i32 + if key == VK_UP { 5 } else { -5 });
-                    self.toast(format!("Volumen  ·  {} %", self.prefs.audio.volume));
+                    self.toast(format!("Volume  ·  {}%", self.prefs.audio.volume));
                 }
                 VK_OEM_PLUS | VK_ADD => self.action(c, Zoom(1)),
                 VK_OEM_MINUS | VK_SUBTRACT => self.action(c, Zoom(-1)),

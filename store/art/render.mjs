@@ -22,12 +22,12 @@ for (const [family, face, variant] of [
 }
 
 const items = [
-  ['01-viewer', 'Tus fotos y vídeos,\nen una sola ventana', 'Tus fotos y vídeos en un mismo lugar.'],
-  ['02-gallery', 'Explora tus carpetas y encuentra tus favoritas', 'La carpeta es tu galería.'],
-  ['03-compare', 'Compara dos tomas\ncon el zoom sincronizado', 'Dos tomas. Una elección.'],
-  ['04-crop', 'Recorta la foto y conserva el original', 'Encuentra el encuadre perfecto.'],
-  ['05-video', 'Pausa el vídeo y guarda el fotograma', 'Quédate con ese instante.'],
-  ['06-home', 'Abre un archivo, arrastra una carpeta\no pega una captura', 'Tus archivos se quedan en tu PC.']
+  ['01-viewer', 'Photos and videos\nin one window', 'Your photos and videos, together.'],
+  ['02-gallery', 'Find your favorites in any folder', 'Every folder is a gallery.'],
+  ['03-compare', 'Compare two photos\nwith synchronized zoom', 'Two shots. One keeper.'],
+  ['04-crop', 'Crop a copy and keep the original', 'Find the right frame.'],
+  ['05-video', 'Pause the video and save a frame', 'Keep the moment.'],
+  ['06-home', 'Open a file, drop a folder\nor paste a screenshot', 'Your photos stay on your PC.']
 ]
 
 const width = 2560, height = 1440, base = 1672, scale = width / base

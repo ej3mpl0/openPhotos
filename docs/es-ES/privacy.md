@@ -1,12 +1,12 @@
 # Privacidad de OpenPhotos
 
-**Versión 1.0.0 · 19 de diciembre de 2026 · Editor Ejemplo**
+**Versión 1.0.1 · 19 de diciembre de 2026 · Editor Ejemplo**
 
 OpenPhotos es un visor local para Windows. Puedes usarlo sin cuenta y sin conexión. La aplicación no incorpora publicidad, analítica, telemetría ni un servicio de almacenamiento. El editor no recibe tus fotos, vídeos, metadatos ni el historial de uso.
 
 ## Archivos y portapapeles
 
-Al abrir un archivo, OpenPhotos lee la carpeta que lo contiene para que puedas recorrerla. Puede leer archivos cercanos, miniaturas y metadatos para preparar la navegación y la información de la foto. No crea una biblioteca en la nube. Las operaciones de guardar, renombrar, enviar a la papelera o cambiar el fondo de escritorio requieren una acción del usuario.
+Al abrir un archivo, OpenPhotos lee la carpeta que lo contiene para que puedas recorrerla. Puede leer archivos cercanos, miniaturas y metadatos para preparar la navegación y la información de la foto. Los metadatos pueden incluir el autor y las coordenadas GPS guardadas en el archivo. OpenPhotos no solicita la ubicación del dispositivo. No crea una biblioteca en la nube. Las operaciones de guardar, renombrar, enviar a la papelera o cambiar el fondo de escritorio requieren una acción del usuario.
 
 Al pegar, el visor lee la imagen o el archivo que hayas copiado. Al copiar, puede enviar una imagen, un fotograma o una ruta al portapapeles del sistema. La sincronización del portapapeles y el historial de Windows dependen de la configuración de tu equipo.
 
@@ -23,7 +23,7 @@ OpenPhotos guarda las preferencias, la posición de la ventana, las rutas marcad
 
 El registro opcional de formatos se aplica al usuario actual. En la edición MSIX lo administra Windows. La elección de la aplicación predeterminada se realiza en Configuración de Windows.
 
-Si abres archivos de una carpeta sincronizada, una unidad de red u otra aplicación mediante **Abrir con**, Windows y los proveedores correspondientes pueden acceder a la red. Cada proveedor gestiona sus propios datos.
+Si abres archivos de una carpeta sincronizada, una unidad de red u otra aplicación mediante **Open with**, Windows y los proveedores correspondientes pueden acceder a la red. Cada proveedor gestiona sus propios datos. El botón **Settings → Privacy policy** abre esta política en GitHub en tu navegador. GitHub gestiona esa visita según su propia política de privacidad.
 
 ## Contacto
 
