@@ -1,12 +1,12 @@
-# Imágenes de la ficha
+# Store artwork credits
 
-Las escenas proceden del motor de OpenPhotos con archivos de demostración. La galería y el reproductor se renderizaron con la misma interfaz que utiliza el visor. Los nombres de los archivos son ilustrativos.
+OpenPhotos rendered the gallery and video player using the same UI code as the viewer. The Spanish filenames below match the sample library shown in the screenshots.
 
-## Fotografía
+## Photography
 
-Las fotos se obtuvieron de sus páginas públicas en Unsplash, donde figuraban como imágenes de uso gratuito bajo la [licencia de Unsplash](https://unsplash.com/license). El nombre de cada autor enlaza con la fotografía original. Las versiones de trabajo conservan su proporción y caben en un rectángulo de 2400 × 1800 píxeles.
+The photos were listed as free to use under the [Unsplash License](https://unsplash.com/license) on the linked pages. Each working copy preserves its original aspect ratio and fits within 2400 × 1800 pixels.
 
-| Archivo de demostración | Autor y fotografía |
+| Filename in the gallery | Photographer and original image |
 | --- | --- |
 | Arena negra | [NIR HIMI](https://unsplash.com/photos/black-sand-beach-in-iceland-mytcAH8OrLg) |
 | Bajamar | [Rod Long](https://unsplash.com/photos/turquoise-ocean-waves-gently-crash-on-a-sandy-beach-YLMnqzvXyhU) |
@@ -26,8 +26,8 @@ Las fotos se obtuvieron de sus páginas públicas en Unsplash, donde figuraban c
 | Vernazza | [Charles-Albert Clarysse](https://unsplash.com/photos/picturesque-coastal-town-in-the-italian-riviera-LZT90C8ju0s) |
 | Vaivén | [Hameen Reynolds](https://unsplash.com/photos/aerial-view-of-waves-crashing-on-a-sandy-beach-zWFa7mlQAYk) |
 
-El MP4 de demostración «Sur de Islandia» es un pase de cuatro de las fotografías anteriores, a 1920 × 1080. La captura del reproductor muestra una imagen de Joss Broward.
+The sample MP4 “Sur de Islandia” is a 1920 × 1080 slideshow of four of these images. The frame in the video player screenshot is a photograph by Joss Broward.
 
-## Diseño
+## Design
 
-El icono se dibuja durante la compilación. La [plantilla de la ficha](art/render.mjs) utiliza [DM Sans](https://fonts.google.com/specimen/DM+Sans) e [Instrument Serif](https://fonts.google.com/specimen/Instrument+Serif), distribuidas bajo SIL Open Font License. La ilustración de portada, el escenario de estudio, el detalle de los álbumes y el fondo nocturno se crearon para OpenPhotos con la herramienta de generación de imágenes de OpenAI. La interfaz se renderizó por separado con el código del visor.
+The app icon is drawn at build time. The [layout tool](art/render.mjs) uses [DM Sans](https://fonts.google.com/specimen/DM+Sans) and [Instrument Serif](https://fonts.google.com/specimen/Instrument+Serif) under the SIL Open Font License. The cover illustration, studio set, album close-up and night backdrop were created for OpenPhotos using OpenAI’s image generation tool. The actual viewer interface was rendered separately by the Rust app code.

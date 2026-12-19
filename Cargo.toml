@@ -2,7 +2,7 @@
 name = "openphotos"
 version = "1.0.0"
 edition = "2024"
-description = "OpenPhotos · Visor de fotos y vídeos para Windows"
+description = "A lightweight photo and video viewer for Windows"
 publish = false
 license = "MIT"
 repository = "https://github.com/ej3mpl0/openPhotos"

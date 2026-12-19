@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const [screens, out, docs] = process.argv.slice(2).map(p => path.resolve(p))
 if (!screens || !out) throw Error('node render.mjs <screens> <output> [readme-images]')
-const sub = ['01-Estudio', '02-Nocturna', '03-Sin-titulares', '04-Capturas']
+const sub = ['01-Studio', '02-Night', '03-No-headlines', '04-Screenshots']
 await Promise.all([...sub.map(folder => path.join(out, folder)), ...(docs ? [docs] : [])]
   .map(folder => mkdir(folder, { recursive: true })))
 
@@ -22,17 +22,17 @@ for (const [family, face, variant] of [
 }
 
 const items = [
-  ['01-visor', 'Tus fotos y vídeos,\nen una sola ventana', 'Tus fotos y vídeos en un mismo lugar.'],
-  ['02-galeria', 'Explora tus carpetas y encuentra tus favoritas', 'La carpeta es tu galería.'],
-  ['03-comparar', 'Compara dos tomas\ncon el zoom sincronizado', 'Dos tomas. Una elección.'],
-  ['04-recorte', 'Recorta la foto y conserva el original', 'Encuentra el encuadre perfecto.'],
+  ['01-viewer', 'Tus fotos y vídeos,\nen una sola ventana', 'Tus fotos y vídeos en un mismo lugar.'],
+  ['02-gallery', 'Explora tus carpetas y encuentra tus favoritas', 'La carpeta es tu galería.'],
+  ['03-compare', 'Compara dos tomas\ncon el zoom sincronizado', 'Dos tomas. Una elección.'],
+  ['04-crop', 'Recorta la foto y conserva el original', 'Encuentra el encuadre perfecto.'],
   ['05-video', 'Pausa el vídeo y guarda el fotograma', 'Quédate con ese instante.'],
-  ['06-inicio', 'Abre un archivo, arrastra una carpeta\no pega una captura', 'Tus archivos se quedan en tu PC.']
+  ['06-home', 'Abre un archivo, arrastra una carpeta\no pega una captura', 'Tus archivos se quedan en tu PC.']
 ]
 
 const width = 2560, height = 1440, base = 1672, scale = width / base
 const sheet = () => createCanvas(width, height)
-const [studio, albums, night, cover] = await Promise.all(['estudio', 'albumes', 'noche', 'portada']
+const [studio, albums, night, cover] = await Promise.all(['studio', 'albums', 'night', 'cover']
   .map(name => loadImage(path.join(here, 'backgrounds', name + '.jpg'))))
 const images = await Promise.all(items.map(([name]) => loadImage(path.join(screens, name + '.png'))))
 if (images.some(s => s.width !== 1920 || s.height !== 1080)) throw Error('Use 1920 x 1080 app screenshots')
@@ -250,5 +250,5 @@ for (const [i, [name]] of items.entries()) {
 }
 const hero = createCanvas(1920, 1080)
 hero.getContext('2d').drawImage(cover, 0, 0, 1920, 1080)
-await save(hero, path.join(out, 'Portada-1920x1080.png'))
-if (docs) await jpg(hero, path.join(docs, 'portada.jpg'), 1280)
+await save(hero, path.join(out, 'Cover-1920x1080.png'))
+if (docs) await jpg(hero, path.join(docs, 'cover.jpg'), 1280)

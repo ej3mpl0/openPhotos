@@ -1,8 +1,8 @@
-# Prueba el visor en una ventana separada sin enviar pulsaciones al escritorio.
-# .\tools\probe.ps1 -Media .\assets\braies.jpg -Steps 'wait:400;shot:foto;key:right;wait:900;shot:segunda'
+# Exercise a new viewer window without sending global desktop input.
+# .\tools\probe.ps1 -Media .\assets\braies.jpg -Steps 'wait:400;shot:photo;key:right;wait:900;shot:next'
 param(
     [string] $Media,
-    [string] $Steps = 'wait:800;shot:inicio',
+    [string] $Steps = 'wait:800;shot:home',
     [string] $Exe = 'target\release\openphotos.exe',
     [string] $OutDir = '.local\probe',
     [string] $Profile,
@@ -70,14 +70,14 @@ function Send-ProbeMessage([uint32]$message,[int]$a,[int]$b) {
     [void][OpenPhotosProbe]::PostMessage($handle,$message,[IntPtr]$a,[IntPtr]$b)
 }
 function Get-ProbeScreenshot([string]$name) {
-    if ($name -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Nombre de captura no valido' }
+    if ($name -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Invalid screenshot name' }
     $r=New-Object OpenPhotosProbe+RECT
     [void][OpenPhotosProbe]::GetWindowRect($handle,[ref]$r)
     $img=New-Object System.Drawing.Bitmap(($r.Right-$r.Left),($r.Bottom-$r.Top))
     $g=[System.Drawing.Graphics]::FromImage($img)
     $dc=$g.GetHdc()
     try {
-        if (-not [OpenPhotosProbe]::PrintWindow($handle,$dc,2)) {throw 'No se pudo capturar la ventana'}
+        if (-not [OpenPhotosProbe]::PrintWindow($handle,$dc,2)) {throw 'Could not capture the viewer window'}
     } finally { $g.ReleaseHdc($dc);$g.Dispose() }
     $img.Save((Join-Path $dir "$name.png"),[System.Drawing.Imaging.ImageFormat]::Png)
     $img.Dispose()
@@ -94,7 +94,7 @@ try {
         if ($handle -ne [IntPtr]::Zero -and (Test-Path -LiteralPath $traceFile) -and (Select-String -Quiet -LiteralPath $traceFile -Pattern 'window shown')) { break }
         Start-Sleep -Milliseconds 15
     }
-    if ($handle -eq [IntPtr]::Zero -or $proc.HasExited) { throw 'OpenPhotos no pudo iniciar' }
+    if ($handle -eq [IntPtr]::Zero -or $proc.HasExited) { throw 'OpenPhotos failed to start' }
     Set-ProbeWindowSize $Width $Height
     $keys=@{ right=39; left=37; up=38; down=40; home=36; end=35; space=32; enter=13; esc=27; f1=112; f2=113; f5=116; f11=122; plus=187; minus=189; tab=9; back=8; apps=93 }
     foreach ($step in $Steps.Split(';')) {
@@ -105,7 +105,7 @@ try {
             'key' {
                 $k=$keys[$param]
                 if (-not $k -and $param.Length -eq 1) { $k=[int][char]$param.ToUpperInvariant() }
-                if (-not $k) {throw "Tecla desconocida $param"}
+                if (-not $k) {throw "Unknown key $param"}
                 Send-ProbeMessage 0x100 $k 1
                 Send-ProbeMessage 0x101 $k (-1073741823)
             }
@@ -128,16 +128,16 @@ try {
                 Start-Sleep -Milliseconds ([int]$param)
                 $proc.Refresh()
                 $ms=$proc.TotalProcessorTime.TotalMilliseconds-$before
-                'CPU {0:F2} ms / {1} ms ({2:F2}% de un nucleo)' -f $ms, $clock.ElapsedMilliseconds, (100*$ms/$clock.ElapsedMilliseconds)
+                'CPU {0:F2} ms / {1} ms ({2:F2}% of one core)' -f $ms, $clock.ElapsedMilliseconds, (100*$ms/$clock.ElapsedMilliseconds)
             }
-            default { throw "Operacion desconocida $op" }
+            default { throw "Unknown operation $op" }
         }
-        if ($proc.HasExited) {throw "OpenPhotos termino durante $step"}
+        if ($proc.HasExited) {throw "OpenPhotos exited during $step"}
     }
 } finally {
     if ($proc -and -not $proc.HasExited) {
         if ($handle -ne [IntPtr]::Zero) { Send-ProbeMessage 0x10 0 0 }
-        if (-not $proc.WaitForExit(3500)) { $proc.Kill(); Write-Warning 'OpenPhotos no cerro a tiempo' }
+        if (-not $proc.WaitForExit(3500)) { $proc.Kill(); Write-Warning 'OpenPhotos did not close in time' }
     }
     if (Test-Path -LiteralPath $traceFile) { Get-Content -LiteralPath $traceFile }
     $env:OPENPHOTOS_HOME=$oldHome

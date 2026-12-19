@@ -5,103 +5,103 @@
 <h1 align="center">OpenPhotos</h1>
 
 <p align="center">
-  Visor de fotos y vídeos para Windows, escrito en Rust.<br>
-  Abre un archivo, recorre la carpeta y compara dos tomas sin importar tu biblioteca.
+  A lightweight photo and video viewer for Windows, written in Rust.<br>
+  Open a file, browse its folder, and compare shots side by side. No library import required.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe"><strong>Descargar instalador x64</strong></a>
-  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip">ZIP portátil</a>
-  · <a href="docs/GUIA.md">Guía y atajos</a>
-  · <a href="docs/benchmarks/README.md">Mediciones</a>
-  · <a href="docs/README.en.md">English</a>
+  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe"><strong>Download for Windows x64</strong></a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip">Portable ZIP</a>
+  · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
+  · <a href="docs/benchmarks/README.md">Benchmarks</a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases">Releases</a>
 </p>
 
-![OpenPhotos con una fotografía del lago de Braies y la tira de archivos de la carpeta](docs/images/01-visor.jpg)
+![OpenPhotos displaying Lake Braies with a filmstrip of the current folder](docs/images/01-viewer.jpg)
 
-## Pruébalo en un minuto
+## Start with a photo
 
-Abre una foto desde el Explorador o arrastra una carpeta a la ventana. Usa las flechas para recorrerla. Si encuentras dos tomas parecidas, pulsa **C**. La izquierda queda fija mientras cambias la derecha. Amplía sobre el detalle que te interesa y las dos vistas se moverán juntas.
+Open a file from Explorer or drag a folder onto the window. Press **←** and **→** to browse. When you find two similar shots, press **C**. The first stays on the left while you browse on the right. Zoom in on a detail and both views move together.
 
 | | |
 | --- | --- |
-| [![Galería de una carpeta de viaje](docs/images/02-galeria.jpg)](docs/images/02-galeria.jpg) | [![Comparación de dos fotografías del mismo valle](docs/images/03-comparar.jpg)](docs/images/03-comparar.jpg) |
-| **Galería · G** Busca por nombre y filtra fotos, vídeos o favoritos. **A** marca una favorita y **Ctrl+L** las reúne aunque estén en distintas carpetas. | **Comparar · C** El zoom y el desplazamiento se sincronizan. **1** muestra el tamaño real y **F** vuelve a ajustar. |
-| [![Recorte panorámico con cuadrícula](docs/images/04-recorte.jpg)](docs/images/04-recorte.jpg) | [![Reproductor de vídeo dentro del visor](docs/images/05-video.jpg)](docs/images/05-video.jpg) |
-| **Recortar · X** Elige un encuadre libre, cuadrado, 4:3, 3:2 o 16:9. Pulsa **Intro** para guardar una copia. | **Vídeo · Espacio** Pausa sin salir de la carpeta. Copia el fotograma con **Ctrl+C** o guárdalo con **Ctrl+Mayús+S**. |
+| [![A folder of travel photos in gallery view](docs/images/02-gallery.jpg)](docs/images/02-gallery.jpg) | [![Comparing two shots of Monument Valley](docs/images/03-compare.jpg)](docs/images/03-compare.jpg) |
+| **Gallery · G** Search by name or filter photos, videos and favorites. Press **A** to mark a favorite and **Ctrl+L** to see favorites from all folders. | **Compare · C** Check the same detail in two images with linked zoom and pan. **1** shows actual pixels and **F** fits the image to the window. |
+| [![A widescreen crop with a rule-of-thirds overlay](docs/images/04-crop.jpg)](docs/images/04-crop.jpg) | [![Video playback with a timeline and filmstrip](docs/images/05-video.jpg)](docs/images/05-video.jpg) |
+| **Crop · X** Use a free selection or choose 1:1, 4:3, 3:2 or 16:9. Press **Enter** to save a copy. | **Video · Space** Pause in the same window. Copy the frame with **Ctrl+C** or save it with **Ctrl+Shift+S**. |
 
-También puedes pegar capturas, ver los datos de cámara, reproducir GIF y WebP animados, girar una foto, iniciar una presentación con **F5** y recuperar el último archivo que enviaste a la papelera con **Ctrl+Z**. **F1** abre la ayuda.
+Paste screenshots, inspect camera metadata, play animated GIFs and WebPs, rotate photos, start a slideshow with **F5**, or restore the last file you sent to the Recycle Bin with **Ctrl+Z**. Press **F1** for help.
 
-## Rendimiento frente a Fotos de Microsoft
+## Performance vs. Microsoft Photos
 
-En este equipo, al abrir un **JPEG de 24 MP**, OpenPhotos mostró la primera imagen en **103 ms** y ocupó **41 MiB** de memoria residente. Fotos de Microsoft tardó **285 ms** y ocupó **185 MiB**. Son medianas de siete aperturas por visor.
+On our test PC, a **24 MP JPEG** appeared in **103 ms** in OpenPhotos and **285 ms** in Microsoft Photos. The viewer processes used **41 MiB** and **185 MiB** of resident memory respectively. These are medians from seven launches per viewer.
 
-![Tiempo de apertura y memoria residente de OpenPhotos y Fotos de Microsoft](docs/benchmarks/results.svg)
+![Time to first visible image and resident memory on Windows 11](docs/benchmarks/results.svg)
 
-| Archivo | Rondas por visor | OpenPhotos, ms | Microsoft, ms | OpenPhotos, MiB | Microsoft, MiB |
+| File | Runs per app | OpenPhotos, ms | Microsoft, ms | OpenPhotos, MiB | Microsoft, MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| JPEG · 1920 × 1080 | 7 | 89,18 | 313,88 | 40,24 | 176,66 |
-| JPEG · 6000 × 4000 | 7 | 102,98 | 284,65 | 41,03 | 185,09 |
-| JPEG · 12000 × 9000 | 7 | 167,30 | 282,14 | 43,88 | 197,77 |
-| PNG · 3840 × 2160 | 3 | 196,51 | 283,41 | 42,25 | 195,68 |
+| JPEG · 1920 × 1080 | 7 | 89.18 | 313.88 | 40.24 | 176.66 |
+| JPEG · 6000 × 4000 | 7 | 102.98 | 284.65 | 41.03 | 185.09 |
+| JPEG · 12000 × 9000 | 7 | 167.30 | 282.14 | 43.88 | 197.77 |
+| PNG · 3840 × 2160 | 3 | 196.51 | 283.41 | 42.25 | 195.68 |
 
-**Qué se midió.** Windows 11 Pro 26300, Ryzen 7 7700X, 32 GiB de RAM y RTX 3060. OpenPhotos 1.0.0 x64 y Fotos de Microsoft 2608.1401.21.0. Un medidor externo detectó los primeros píxeles identificables en ventanas de 1260 × 840 y leyó el conjunto de trabajo del proceso dos segundos después. Se alternó el orden tras una apertura de calentamiento. Windows reutilizó el proceso precargado de Fotos. OpenPhotos arrancó en un proceso nuevo.
+**Setup.** Windows 11 Pro build 26300, Ryzen 7 7700X, 32 GiB RAM and an RTX 3060. OpenPhotos 1.0.0 x64 and Microsoft Photos 2608.1401.21.0. An external tool detected recognizable pixels in each 1260 × 840 window and read the viewer process’s working set two seconds later. Each app had one warm-up per format, then the order alternated. Microsoft Photos reused a prelaunched process. OpenPhotos started a new process each time.
 
-La primera imagen puede ser una previsualización. El resultado depende del archivo, el hardware y la caché. La serie se interrumpió durante el PNG y solo se incluyeron las rondas completas. En reposo con el JPEG de 24 MP, la mediana de CPU durante tres segundos fue 0,00 % frente a 1,04 % de un procesador lógico. La resolución del contador limita las lecturas pequeñas.
+The first image can be a preview. Results depend on the machine, file and cache state. The PNG series was interrupted, so only complete pairs are included. With the 24 MP image idle, median CPU time over three seconds was 0.00% vs. 1.04% of one logical processor. Small readings are limited by the timer’s resolution.
 
-**Vídeo.** En una única prueba piloto con un MP4 H.264 a 720p, el primer fotograma apareció a los 444 ms en OpenPhotos y a los 611 ms en Fotos. Los dos procesos consumieron 46,875 ms de CPU durante unos 1,7 s. Con una sola ronda no se puede concluir qué reproductor es más eficiente.
+**Video.** In one 720p H.264 pilot run, the first frame appeared in 444 ms in OpenPhotos and 611 ms in Microsoft Photos. Both processes used 46.875 ms of CPU time over about 1.7 seconds. A single sample is too little to draw conclusions about video efficiency.
 
-[Metodología, límites y CPU](docs/benchmarks/README.md) · [Datos completos en JSON](docs/benchmarks/windows-11.json) · [Piloto](docs/benchmarks/pilot.json) · [Código de la prueba](tools/benchmark.ps1)
+[Methodology and limitations](docs/benchmarks/README.md) · [Raw JSON](docs/benchmarks/windows-11.json) · [Pilot data](docs/benchmarks/pilot.json) · [Test harness](tools/benchmark.ps1)
 
-## Instalación
+## Installation
 
-Para Windows x64, desde Windows 10 versión 2004. La versión 1.0.0 se ha probado en Windows 11. La interfaz está en español.
+OpenPhotos targets x64 PCs running Windows 10 version 2004 or later. Version 1.0.0 was tested on Windows 11. **The application and installer are currently in Spanish.** The [English guide](docs/GUIDE.md) maps the controls and shortcuts.
 
-- **[Instalador por usuario](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe)**. Instala en tu perfil. El acceso directo al escritorio y el registro en «Abrir con» son opcionales.
-- **[Edición portátil](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip)**. Descomprime el ZIP y ejecuta `OpenPhotos.exe`. El visor ocupa 1,45 MiB. El paquete incluye la guía, los créditos y las licencias.
+- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-Setup-1.0.0-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
+- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/OpenPhotos-1.0.0-windows-x64.zip)** includes the 1.45 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
 
-Los binarios de GitHub se distribuyen sin firma Authenticode. Windows puede mostrar un aviso de editor desconocido. Puedes comparar el resultado de `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` con las [sumas SHA-256 publicadas](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/SHA256SUMS.txt) o compilar desde el código fuente.
+The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.0/SHA256SUMS.txt) or build from source.
 
-En **Preferencias → Aplicaciones predeterminadas** puedes elegir qué extensiones abre OpenPhotos. Windows conserva tus elecciones actuales hasta que las cambies.
+To choose which files OpenPhotos should open, go to **Preferencias → Aplicaciones predeterminadas**. Windows keeps your current defaults until you change them.
 
-### Formatos
+### Format support
 
-- **Fotos**. JPEG, PNG, BMP, TIFF, GIF, WebP, ICO y SVG, entre otros. HEIC, AVIF y RAW dependen de los decodificadores instalados. Un SVG complejo puede usar características que Direct2D no interpreta.
-- **Vídeos**. Media Foundation utiliza los códecs de Windows. Se ha probado la reproducción de MP4 con H.264 y AAC en horizontal y vertical, y de WMV. En MOV, MKV, WebM o HEVC la compatibilidad depende de las pistas y los componentes disponibles.
-- **Exportación**. Guarda una copia JPEG o PNG de la foto, el recorte o el fotograma. Reemplazar el original después de un giro requiere confirmación y puede volver a comprimirlo. Conserva el original si necesitas sus metadatos.
+- **Photos.** JPEG, PNG, BMP, TIFF, GIF, WebP, ICO and SVG, among others. HEIC, AVIF and camera RAW support depends on installed decoders. Complex SVGs may use features unsupported by Direct2D.
+- **Video.** Media Foundation uses Windows codecs. Playback tests cover landscape and portrait H.264/AAC MP4 files and WMV. MOV, MKV, WebM and HEVC support depends on the streams and installed components.
+- **Export.** Save a photo, crop or video frame as a JPEG or PNG. Overwriting a rotated original requires confirmation and can recompress the file. Keep the original if you need its metadata.
 
-## Cómo funciona
+## Under the hood
 
-El visor usa Win32, Direct2D y DirectWrite. Para abrir fotos crea un dispositivo de software WARP sin esperar al controlador de la GPU dedicada. El primer vídeo activa Direct3D 11 y Media Foundation en la misma ventana.
+OpenPhotos uses Win32, Direct2D and DirectWrite. It starts with a WARP software device so a photo can appear before the dedicated GPU driver starts up. Opening a video initializes a hardware Direct3D 11 device and Media Foundation in the same window.
 
-- La foto solicitada tiene prioridad sobre los archivos vecinos. Al pasar rápidamente, las solicitudes antiguas dejan de ocupar la cola.
-- Se decodifica una vista adaptada a la pantalla y se solicita más detalle al ampliar. Las cachés de fotos y miniaturas tienen presupuestos de 56 y 36 MiB. Las vistas activas y los recursos de vídeo pueden superar esos presupuestos.
-- Cuando no hay cambios, el visor espera eventos. Al minimizar se pausa la reproducción.
-- Los favoritos, ajustes y hasta ocho rutas recientes se guardan en el equipo. Puedes borrar el historial o desactivarlo. [Privacidad](PRIVACY.md).
+- The requested photo takes priority over neighboring files. Obsolete requests are dropped as you navigate.
+- Photos are decoded for the current display size. Zooming in requests more detail for the visible region. The photo and thumbnail caches have soft budgets of 56 and 36 MiB. Active views and video resources can exceed these budgets.
+- The viewer waits for events when idle. Minimizing pauses playback.
+- Settings, favorite paths and up to eight recent paths stay on your PC. You can clear or disable history. [Privacy policy](PRIVACY.md).
 
-## Compilar y contribuir
+## Build and contribute
 
-Instala Rust estable con el destino `x86_64-pc-windows-msvc`, Visual Studio Build Tools con las herramientas C++ y un SDK de Windows 10 u 11. La compilación publicada usó Rust 1.97.1.
+Install stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio Build Tools with the C++ workload, and a Windows 10 or 11 SDK. The published executable was built with Rust 1.97.1.
 
 ```powershell
 git clone https://github.com/ej3mpl0/openPhotos.git
 cd openPhotos
 cargo build --release --locked
-.\target\release\openphotos.exe "C:\Fotos\Viaje"
+.\target\release\openphotos.exe "C:\Photos\Trip"
 ```
 
-| Tarea | Comando de PowerShell |
+| Task | PowerShell command |
 | --- | --- |
-| Comprobar formato, Clippy, pruebas y crear el ZIP | `.\tools\build.ps1 -Test` |
-| Añadir pruebas de vídeo y papelera con archivos temporales | `.\tools\build.ps1 -DesktopTests` |
-| Crear el instalador con Inno Setup 6.7 o posterior | `.\tools\installer.ps1` |
-| Volver a calcular las medianas publicadas | `.\tools\results.ps1` |
-| Crear el MSIX con una identidad de Partner Center | [Guía de empaquetado](store/README.md) |
+| Run formatting checks, Clippy and tests, then create the ZIP | `.\tools\build.ps1 -Test` |
+| Include video and Recycle Bin tests using temporary files | `.\tools\build.ps1 -DesktopTests` |
+| Compile the installer with Inno Setup 6.7 or later | `.\tools\installer.ps1` |
+| Recalculate the published medians | `.\tools\results.ps1` |
+| Build an MSIX with your own Partner Center identity | [Packaging guide](store/README.md) |
 
-Ejecuta `build.ps1` antes de crear el instalador o el MSIX. Las pruebas de escritorio requieren una sesión de Windows y FFmpeg para generar muestras sintéticas. La aplicación distribuida usa los componentes de Windows y funciona sin FFmpeg, Node.js ni servicios en segundo plano.
+Run `build.ps1` before packaging. The desktop tests require a Windows session and FFmpeg to generate synthetic clips. The distributed viewer uses Windows components and runs without FFmpeg, Node.js or a background service.
 
-Si encuentras un problema, [abre una incidencia](https://github.com/ej3mpl0/openPhotos/issues) con la versión de Windows, la extensión y los pasos para reproducirlo. Evita adjuntar imágenes personales o rutas privadas.
+Found a bug? [Open an issue](https://github.com/ej3mpl0/openPhotos/issues) with your Windows version, the file format and steps to reproduce it. Please leave out private photos and personal paths.
 
-## Licencia y créditos
+## License and credits
 
-Código e icono bajo licencia [MIT](LICENSE). Las [fotografías del inicio](assets/CREDITOS.md) y las [imágenes de las capturas](store/CREDITOS.md) conservan sus licencias. Las distribuciones incluyen los avisos de las dependencias de Rust.
+The code and icon use the [MIT license](LICENSE). The [home photographs](assets/CREDITS.md) and [screenshot photography](store/CREDITS.md) have separate licenses. The distribution includes notices for the Rust dependencies.

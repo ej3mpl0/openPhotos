@@ -71,9 +71,9 @@ try {
     $credits = Join-Path $out 'CREDITOS.md'
     $guide = Join-Path $out 'GUIA.md'
     $privacy = Join-Path $out 'PRIVACIDAD.md'
-    Copy-Item -LiteralPath 'PRIVACY.md' -Destination $privacy -Force
-    Copy-Item -LiteralPath 'assets\CREDITOS.md' -Destination $credits -Force
-    Copy-Item -LiteralPath 'docs\GUIA.md' -Destination $guide -Force
+    Copy-Item -LiteralPath 'docs\es-ES\privacy.md' -Destination $privacy -Force
+    Copy-Item -LiteralPath 'docs\es-ES\photos.md' -Destination $credits -Force
+    Copy-Item -LiteralPath 'docs\es-ES\guide.md' -Destination $guide -Force
 
     $build = Get-ChildItem -LiteralPath (Join-Path $info.target_directory 'release\build') -Directory -Filter 'openphotos-*' |
         ForEach-Object {Join-Path $_.FullName 'out\OpenPhotos-300.png'} |

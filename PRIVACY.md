@@ -1,30 +1,32 @@
-# Privacidad de OpenPhotos
+# OpenPhotos privacy policy
 
-**Versión 1.0.0 · 19 de diciembre de 2026 · Editor Ejemplo**
+**Version 1.0.0 · December 19, 2026 · Published by Ejemplo**
 
-OpenPhotos es un visor local para Windows. Puedes usarlo sin cuenta y sin conexión. La aplicación no incorpora publicidad, analítica, telemetría ni un servicio de almacenamiento. El editor no recibe tus fotos, vídeos, metadatos ni el historial de uso.
+[Español](docs/es-ES/privacy.md)
 
-## Archivos y portapapeles
+OpenPhotos is a local viewer for Windows. You can use it offline without an account. It includes no ads, analytics, telemetry or cloud storage. The publisher does not receive your photos, videos, metadata or viewing history.
 
-Al abrir un archivo, OpenPhotos lee la carpeta que lo contiene para que puedas recorrerla. Puede leer archivos cercanos, miniaturas y metadatos para preparar la navegación y la información de la foto. No crea una biblioteca en la nube. Las operaciones de guardar, renombrar, enviar a la papelera o cambiar el fondo de escritorio requieren una acción del usuario.
+## Files and clipboard
 
-Al pegar, el visor lee la imagen o el archivo que hayas copiado. Al copiar, puede enviar una imagen, un fotograma o una ruta al portapapeles del sistema. La sincronización del portapapeles y el historial de Windows dependen de la configuración de tu equipo.
+When you open a file, OpenPhotos reads the contents of its folder so you can browse it. It may read nearby files, thumbnails and metadata to prepare navigation and show photo details. It does not create an online library. Saving changes, renaming files, moving files to the Recycle Bin and changing the desktop wallpaper require user action.
 
-## Qué se conserva
+Paste reads the image or file you copied. Copy can place an image, a video frame or a path on the Windows clipboard. Windows clipboard history and sync depend on your system settings.
 
-OpenPhotos guarda las preferencias, la posición de la ventana, las rutas marcadas como favoritas y, si el historial está activo, hasta ocho rutas recientes. Las rutas pueden incluir nombres de carpetas personales. Los datos se guardan en texto plano para tu usuario.
+## Data stored on your PC
 
-- En la versión portátil y el instalador, la ruta predeterminada es `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Si has definido `OPENPHOTOS_HOME` se usa ese directorio.
-- En la versión MSIX, Windows puede redirigir los archivos locales al espacio privado del paquete. Desde Configuración de Windows puedes restablecer los datos de la aplicación.
-- Puedes desactivar o vaciar los recientes desde el inicio. Para retirar un favorito, abre la foto y pulsa **A**. Para eliminar toda la configuración de la versión portátil o instalada, cierra el visor y elimina `openphotos.ini`. Tus fotos y vídeos se conservan.
-- El visor mantiene una caché temporal en memoria. Windows puede conservar sus propias miniaturas, elementos recientes y registros del sistema. Si eliges habilitar el diagnóstico local con `OPENPHOTOS_TRACE`, el registro queda en la ruta que indiques y puede incluir información sobre los archivos abiertos.
+OpenPhotos saves your preferences, window position, paths to favorites and, if history is enabled, up to eight recent paths. Paths can contain personal folder names. These settings are saved as plain text in your user profile.
 
-## Integración con Windows
+- The installer and portable versions use `%LOCALAPPDATA%\OpenPhotos\openphotos.ini` by default. Setting `OPENPHOTOS_HOME` selects a different directory.
+- Windows may redirect local files to package-specific storage for the MSIX version. You can reset the app’s data in Windows Settings.
+- You can turn off or clear history on the home screen. To remove a favorite, open it and press **A**. To remove all portable or installer preferences, close the viewer and delete `openphotos.ini`. Your media files are unaffected.
+- OpenPhotos keeps a temporary cache in memory. Windows may keep its own thumbnails, recent items and system logs. If you opt into diagnostics by setting `OPENPHOTOS_TRACE`, the local log at the path you supply can include information about opened files.
 
-El registro opcional de formatos se aplica al usuario actual. En la edición MSIX lo administra Windows. La elección de la aplicación predeterminada se realiza en Configuración de Windows.
+## Windows integration
 
-Si abres archivos de una carpeta sincronizada, una unidad de red u otra aplicación mediante **Abrir con**, Windows y los proveedores correspondientes pueden acceder a la red. Cada proveedor gestiona sus propios datos.
+Optional file associations apply to the current user. Windows manages the associations for MSIX packages. Windows Settings controls your choice of default apps.
 
-## Contacto
+Opening files from a synced folder or network drive, or handing a file to another application using **Open with**, may cause Windows or another provider to access the network. Those services have their own data practices.
 
-Puedes contactar con el equipo de OpenPhotos mediante [las incidencias del proyecto](https://github.com/ej3mpl0/openPhotos/issues). Este espacio es público. Omite las fotos privadas, las rutas personales y cualquier dato sensible de los informes.
+## Contact
+
+Reach the OpenPhotos team through the [project issue tracker](https://github.com/ej3mpl0/openPhotos/issues). Reports are public. Please remove private images, personal paths and sensitive information before posting.
