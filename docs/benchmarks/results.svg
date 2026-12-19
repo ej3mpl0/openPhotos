@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="445" viewBox="0 0 1080 445" role="img" aria-labelledby="title description">
+  <title id="title">Tiempo de apertura y memoria residente en Windows 11</title>
+  <desc id="description">En las cuatro pruebas de esta máquina las barras de OpenPhotos son más cortas. El README incluye los valores y el número de repeticiones.</desc>
+  <rect width="1080" height="445" fill="#12171b" rx="22"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#eef5f7" font-size="18">
+    <g font-weight="600" font-size="21"><text x="34" y="46">Archivo</text><text x="217" y="46">Hasta ver la foto · ms</text><text x="650" y="46">Memoria residente · MiB</text></g>
+    <path d="M32 68H1048M32 377H1048" fill="none" stroke="#32424b"/>
+    <text x="34" y="116" font-weight="600">JPEG · 2 MP</text>
+    <rect x="217" y="89" width="84" height="15" rx="4" fill="#70e1d2"/><text x="313" y="103" fill="#70e1d2" font-weight="600">89,2</text>
+    <rect x="217" y="114" width="296" height="15" rx="4" fill="#b0bdd2"/><text x="525" y="128" fill="#b0bdd2" font-weight="600">313,9</text>
+    <rect x="650" y="89" width="60" height="15" rx="4" fill="#70e1d2"/><text x="722" y="103" fill="#70e1d2" font-weight="600">40,2</text>
+    <rect x="650" y="114" width="262" height="15" rx="4" fill="#b0bdd2"/><text x="924" y="128" fill="#b0bdd2" font-weight="600">176,7</text>
+    <text x="34" y="190" font-weight="600">JPEG · 24 MP</text>
+    <rect x="217" y="163" width="97" height="15" rx="4" fill="#70e1d2"/><text x="326" y="177" fill="#70e1d2" font-weight="600">103,0</text>
+    <rect x="217" y="188" width="268" height="15" rx="4" fill="#b0bdd2"/><text x="497" y="202" fill="#b0bdd2" font-weight="600">284,6</text>
+    <rect x="650" y="163" width="61" height="15" rx="4" fill="#70e1d2"/><text x="723" y="177" fill="#70e1d2" font-weight="600">41,0</text>
+    <rect x="650" y="188" width="274" height="15" rx="4" fill="#b0bdd2"/><text x="936" y="202" fill="#b0bdd2" font-weight="600">185,1</text>
+    <text x="34" y="264" font-weight="600">JPEG · 108 MP</text>
+    <rect x="217" y="237" width="158" height="15" rx="4" fill="#70e1d2"/><text x="387" y="251" fill="#70e1d2" font-weight="600">167,3</text>
+    <rect x="217" y="262" width="266" height="15" rx="4" fill="#b0bdd2"/><text x="495" y="276" fill="#b0bdd2" font-weight="600">282,1</text>
+    <rect x="650" y="237" width="65" height="15" rx="4" fill="#70e1d2"/><text x="727" y="251" fill="#70e1d2" font-weight="600">43,9</text>
+    <rect x="650" y="262" width="293" height="15" rx="4" fill="#b0bdd2"/><text x="955" y="276" fill="#b0bdd2" font-weight="600">197,8</text>
+    <text x="34" y="338" font-weight="600">PNG · 8 MP</text>
+    <rect x="217" y="311" width="185" height="15" rx="4" fill="#70e1d2"/><text x="414" y="325" fill="#70e1d2" font-weight="600">196,5</text>
+    <rect x="217" y="336" width="267" height="15" rx="4" fill="#b0bdd2"/><text x="496" y="350" fill="#b0bdd2" font-weight="600">283,4</text>
+    <rect x="650" y="311" width="63" height="15" rx="4" fill="#70e1d2"/><text x="725" y="325" fill="#70e1d2" font-weight="600">42,3</text>
+    <rect x="650" y="336" width="290" height="15" rx="4" fill="#b0bdd2"/><text x="952" y="350" fill="#b0bdd2" font-weight="600">195,7</text>
+    <rect x="34" y="401" width="15" height="15" rx="4" fill="#70e1d2"/><text x="59" y="415">OpenPhotos</text>
+    <rect x="207" y="401" width="15" height="15" rx="4" fill="#b0bdd2"/><text x="232" y="415">Fotos de Microsoft</text>
+    <text x="1045" y="415" text-anchor="end" fill="#bbc9cf" font-size="17">Medianas · 7 rondas por JPEG y 3 por PNG · Menos es mejor</text>
+  </g>
+</svg>

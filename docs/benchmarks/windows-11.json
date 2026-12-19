@@ -1,0 +1,1202 @@
+{
+  "utc": "2026-12-19T13:50:10Z",
+  "windows": "Microsoft Windows 11 Pro",
+  "build": "26300",
+  "cpu": "AMD Ryzen 7 7700X 8-Core Processor",
+  "ramGiB": 32,
+  "gpu": [
+    "NVIDIA GeForce RTX 3060"
+  ],
+  "ffmpeg": "ffmpeg version N-122609-g364d5dda91-20260131 Copyright (c) 2000-2026 the FFmpeg developers",
+  "openPhotos": "1.0.0",
+  "exeSha256": "bf839e814855acb3dc4ba80eb5d0cd6c243d6c4921f33a54d86bedc4964827e6",
+  "microsoftPhotos": "2608.1401.21.0",
+  "repetitions": 7,
+  "warmups": 1,
+  "settleMs": 2000,
+  "intervalMs": 3000,
+  "fixtures": [
+    {
+      "id": "jpeg2",
+      "width": 1920,
+      "height": 1080,
+      "ext": "jpg",
+      "bytes": 313829,
+      "sha256": "3c81d67149af878288a5a8ab3bebfeef07332ea068700e1b6d66a8c3ab1bf4fe"
+    },
+    {
+      "id": "jpeg24",
+      "width": 6000,
+      "height": 4000,
+      "ext": "jpg",
+      "bytes": 2235695,
+      "sha256": "86f3fdcde4a5914fd37555ffe79fabe107b200158b7e7ca9d79057e6d9dda358"
+    },
+    {
+      "id": "jpeg108",
+      "width": 12000,
+      "height": 9000,
+      "ext": "jpg",
+      "bytes": 8344272,
+      "sha256": "45a9239dc8d76508669b58f1460d3d0ec6c687636c53bf4a9d506e83da6764fa"
+    },
+    {
+      "id": "png8",
+      "width": 3840,
+      "height": 2160,
+      "ext": "png",
+      "bytes": 13306428,
+      "sha256": "eb7936f76f02948dc4b34db9e7e8d6013b23f4b3050df65d18c9a95beb3f89d7"
+    },
+    {
+      "id": "video",
+      "width": 1280,
+      "height": 720,
+      "ext": "mp4",
+      "bytes": 7965343,
+      "sha256": "2f1d3d8c650ecd6f2229841fcccd4601419172205a9f0e46ac91925b8e46180d"
+    }
+  ],
+  "samples": [
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 217.6,
+        "ImageMs": 445.09,
+        "WorkingMiB": 182.45,
+        "PrivateMiB": 162.1,
+        "PeakWorkingMiB": 192.03,
+        "CpuMs": 15.625,
+        "IntervalMs": 3005.72,
+        "CpuCorePercent": 0.52,
+        "Cycles": 127935000,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 45.55,
+        "ImageMs": 102.45,
+        "WorkingMiB": 40.1,
+        "PrivateMiB": 14.36,
+        "PeakWorkingMiB": 40.28,
+        "CpuMs": 0,
+        "IntervalMs": 3000.2,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 27.94,
+        "ImageMs": 82.08,
+        "WorkingMiB": 40.28,
+        "PrivateMiB": 14.6,
+        "PeakWorkingMiB": 40.37,
+        "CpuMs": 0,
+        "IntervalMs": 3014.71,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 180.06,
+        "ImageMs": 281.77,
+        "WorkingMiB": 179.16,
+        "PrivateMiB": 153.19,
+        "PeakWorkingMiB": 185.74,
+        "CpuMs": 46.875,
+        "IntervalMs": 3010.07,
+        "CpuCorePercent": 1.557,
+        "Cycles": 128817450,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 195.27,
+        "ImageMs": 313.88,
+        "WorkingMiB": 179.75,
+        "PrivateMiB": 157.78,
+        "PeakWorkingMiB": 186.47,
+        "CpuMs": 31.25,
+        "IntervalMs": 3004.89,
+        "CpuCorePercent": 1.04,
+        "Cycles": 193786650,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 30.82,
+        "ImageMs": 87.91,
+        "WorkingMiB": 40.08,
+        "PrivateMiB": 14.29,
+        "PeakWorkingMiB": 40.08,
+        "CpuMs": 0,
+        "IntervalMs": 3007.03,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 30.44,
+        "ImageMs": 89.59,
+        "WorkingMiB": 40.19,
+        "PrivateMiB": 14.61,
+        "PeakWorkingMiB": 40.19,
+        "CpuMs": 0,
+        "IntervalMs": 3012.41,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 181.34,
+        "ImageMs": 302.53,
+        "WorkingMiB": 177.09,
+        "PrivateMiB": 153.44,
+        "PeakWorkingMiB": 182.79,
+        "CpuMs": 46.875,
+        "IntervalMs": 3000.42,
+        "CpuCorePercent": 1.562,
+        "Cycles": 150705900,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 165.84,
+        "ImageMs": 379.77,
+        "WorkingMiB": 176.18,
+        "PrivateMiB": 153.28,
+        "PeakWorkingMiB": 182.02,
+        "CpuMs": 31.25,
+        "IntervalMs": 3010.44,
+        "CpuCorePercent": 1.038,
+        "Cycles": 190369800,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 30.37,
+        "ImageMs": 89.18,
+        "WorkingMiB": 40.42,
+        "PrivateMiB": 15.54,
+        "PeakWorkingMiB": 40.67,
+        "CpuMs": 0,
+        "IntervalMs": 3011.15,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 30.34,
+        "ImageMs": 106.88,
+        "WorkingMiB": 42.24,
+        "PrivateMiB": 14.64,
+        "PeakWorkingMiB": 42.24,
+        "CpuMs": 0,
+        "IntervalMs": 3003.81,
+        "CpuCorePercent": 0,
+        "Cycles": 27062550,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 195.95,
+        "ImageMs": 454.26,
+        "WorkingMiB": 174.72,
+        "PrivateMiB": 152.8,
+        "PeakWorkingMiB": 181.91,
+        "CpuMs": 0,
+        "IntervalMs": 3009.7,
+        "CpuCorePercent": 0,
+        "Cycles": 122529600,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 166.61,
+        "ImageMs": 354.91,
+        "WorkingMiB": 176.66,
+        "PrivateMiB": 157.7,
+        "PeakWorkingMiB": 182.02,
+        "CpuMs": 0,
+        "IntervalMs": 3008.01,
+        "CpuCorePercent": 0,
+        "Cycles": 141223950,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 30.79,
+        "ImageMs": 104.98,
+        "WorkingMiB": 40.19,
+        "PrivateMiB": 14.59,
+        "PeakWorkingMiB": 40.4,
+        "CpuMs": 0,
+        "IntervalMs": 3000.08,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "OpenPhotos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 30.33,
+        "ImageMs": 85.38,
+        "WorkingMiB": 40.24,
+        "PrivateMiB": 14.6,
+        "PeakWorkingMiB": 40.26,
+        "CpuMs": 0,
+        "IntervalMs": 3007.72,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg2",
+      "player": "Microsoft.Windows.Photos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 165.42,
+        "ImageMs": 295.39,
+        "WorkingMiB": 175.71,
+        "PrivateMiB": 153.47,
+        "PeakWorkingMiB": 180.91,
+        "CpuMs": 0,
+        "IntervalMs": 3011.91,
+        "CpuCorePercent": 0,
+        "Cycles": 134817750,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 164.61,
+        "ImageMs": 424.91,
+        "WorkingMiB": 195.52,
+        "PrivateMiB": 210.12,
+        "PeakWorkingMiB": 210.34,
+        "CpuMs": 15.625,
+        "IntervalMs": 3005.27,
+        "CpuCorePercent": 0.52,
+        "Cycles": 173642400,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 30.84,
+        "ImageMs": 102.96,
+        "WorkingMiB": 41.08,
+        "PrivateMiB": 15.34,
+        "PeakWorkingMiB": 46.53,
+        "CpuMs": 0,
+        "IntervalMs": 3011.61,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 30.35,
+        "ImageMs": 86.71,
+        "WorkingMiB": 41.07,
+        "PrivateMiB": 15.26,
+        "PeakWorkingMiB": 46.54,
+        "CpuMs": 0,
+        "IntervalMs": 3012.69,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 181.73,
+        "ImageMs": 284.65,
+        "WorkingMiB": 188.98,
+        "PrivateMiB": 201.58,
+        "PeakWorkingMiB": 203.29,
+        "CpuMs": 15.625,
+        "IntervalMs": 3007.07,
+        "CpuCorePercent": 0.52,
+        "Cycles": 140148900,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 165.79,
+        "ImageMs": 268.53,
+        "WorkingMiB": 184.41,
+        "PrivateMiB": 197.8,
+        "PeakWorkingMiB": 196.38,
+        "CpuMs": 46.875,
+        "IntervalMs": 3000.63,
+        "CpuCorePercent": 1.562,
+        "Cycles": 135653850,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 30.42,
+        "ImageMs": 105.75,
+        "WorkingMiB": 40.91,
+        "PrivateMiB": 15.11,
+        "PeakWorkingMiB": 46.41,
+        "CpuMs": 0,
+        "IntervalMs": 3013.06,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 30.32,
+        "ImageMs": 85.32,
+        "WorkingMiB": 41.12,
+        "PrivateMiB": 15.61,
+        "PeakWorkingMiB": 46.63,
+        "CpuMs": 0,
+        "IntervalMs": 3004.74,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 165.29,
+        "ImageMs": 286.29,
+        "WorkingMiB": 185.09,
+        "PrivateMiB": 198.16,
+        "PeakWorkingMiB": 198.6,
+        "CpuMs": 46.875,
+        "IntervalMs": 3002.74,
+        "CpuCorePercent": 1.561,
+        "Cycles": 136243800,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 165.16,
+        "ImageMs": 300.89,
+        "WorkingMiB": 185.26,
+        "PrivateMiB": 199.24,
+        "PeakWorkingMiB": 197.67,
+        "CpuMs": 0,
+        "IntervalMs": 3012.86,
+        "CpuCorePercent": 0,
+        "Cycles": 115680150,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 30.37,
+        "ImageMs": 102.98,
+        "WorkingMiB": 41,
+        "PrivateMiB": 15.39,
+        "PeakWorkingMiB": 46.6,
+        "CpuMs": 0,
+        "IntervalMs": 3011.03,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 30.26,
+        "ImageMs": 119.96,
+        "WorkingMiB": 40.99,
+        "PrivateMiB": 15.31,
+        "PeakWorkingMiB": 46.72,
+        "CpuMs": 0,
+        "IntervalMs": 3000.54,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 164.97,
+        "ImageMs": 284.5,
+        "WorkingMiB": 184.81,
+        "PrivateMiB": 197.16,
+        "PeakWorkingMiB": 197.5,
+        "CpuMs": 46.875,
+        "IntervalMs": 3010.59,
+        "CpuCorePercent": 1.557,
+        "Cycles": 114772500,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 149.14,
+        "ImageMs": 269.98,
+        "WorkingMiB": 184.36,
+        "PrivateMiB": 197.61,
+        "PeakWorkingMiB": 198.19,
+        "CpuMs": 0,
+        "IntervalMs": 3013.92,
+        "CpuCorePercent": 0,
+        "Cycles": 123441300,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 29.91,
+        "ImageMs": 118.21,
+        "WorkingMiB": 41.03,
+        "PrivateMiB": 15.44,
+        "PeakWorkingMiB": 46.61,
+        "CpuMs": 0,
+        "IntervalMs": 3004.41,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "OpenPhotos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 29.92,
+        "ImageMs": 87.21,
+        "WorkingMiB": 41.09,
+        "PrivateMiB": 16.08,
+        "PeakWorkingMiB": 46.55,
+        "CpuMs": 0,
+        "IntervalMs": 3008.03,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg24",
+      "player": "Microsoft.Windows.Photos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 166.05,
+        "ImageMs": 287.19,
+        "WorkingMiB": 185.2,
+        "PrivateMiB": 199.61,
+        "PeakWorkingMiB": 197.68,
+        "CpuMs": 31.25,
+        "IntervalMs": 3000.27,
+        "CpuCorePercent": 1.042,
+        "Cycles": 163908000,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 165.08,
+        "ImageMs": 578.8,
+        "WorkingMiB": 205.45,
+        "PrivateMiB": 347,
+        "PeakWorkingMiB": 219.15,
+        "CpuMs": 15.625,
+        "IntervalMs": 3006.86,
+        "CpuCorePercent": 0.52,
+        "Cycles": 138659850,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 30.13,
+        "ImageMs": 183.19,
+        "WorkingMiB": 43.79,
+        "PrivateMiB": 16.21,
+        "PeakWorkingMiB": 50,
+        "CpuMs": 0,
+        "IntervalMs": 3015.1,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 30.7,
+        "ImageMs": 184.13,
+        "WorkingMiB": 43.75,
+        "PrivateMiB": 16.09,
+        "PeakWorkingMiB": 50.03,
+        "CpuMs": 0,
+        "IntervalMs": 3001.37,
+        "CpuCorePercent": 0,
+        "Cycles": 22446900,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 180.68,
+        "ImageMs": 350.05,
+        "WorkingMiB": 199.29,
+        "PrivateMiB": 338.06,
+        "PeakWorkingMiB": 211.88,
+        "CpuMs": 31.25,
+        "IntervalMs": 3000.2,
+        "CpuCorePercent": 1.042,
+        "Cycles": 171839700,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 165.06,
+        "ImageMs": 282.14,
+        "WorkingMiB": 200.86,
+        "PrivateMiB": 336.93,
+        "PeakWorkingMiB": 209.23,
+        "CpuMs": 15.625,
+        "IntervalMs": 3009.58,
+        "CpuCorePercent": 0.519,
+        "Cycles": 119699100,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 30.47,
+        "ImageMs": 165.38,
+        "WorkingMiB": 43.84,
+        "PrivateMiB": 16.11,
+        "PeakWorkingMiB": 50.1,
+        "CpuMs": 0,
+        "IntervalMs": 3002.19,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 30.32,
+        "ImageMs": 183.05,
+        "WorkingMiB": 54.5,
+        "PrivateMiB": 20.69,
+        "PeakWorkingMiB": 54.5,
+        "CpuMs": 0,
+        "IntervalMs": 3003.1,
+        "CpuCorePercent": 0,
+        "Cycles": 24435900,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 149.82,
+        "ImageMs": 283.16,
+        "WorkingMiB": 197.92,
+        "PrivateMiB": 336.74,
+        "PeakWorkingMiB": 208.48,
+        "CpuMs": 15.625,
+        "IntervalMs": 3015.84,
+        "CpuCorePercent": 0.518,
+        "Cycles": 170973000,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 150.21,
+        "ImageMs": 241.05,
+        "WorkingMiB": 197.75,
+        "PrivateMiB": 339.2,
+        "PeakWorkingMiB": 212.43,
+        "CpuMs": 46.875,
+        "IntervalMs": 3003.64,
+        "CpuCorePercent": 1.561,
+        "Cycles": 139678200,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 29.99,
+        "ImageMs": 164.19,
+        "WorkingMiB": 41.74,
+        "PrivateMiB": 16.11,
+        "PeakWorkingMiB": 47.95,
+        "CpuMs": 0,
+        "IntervalMs": 3007.68,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 30.92,
+        "ImageMs": 183.91,
+        "WorkingMiB": 55.11,
+        "PrivateMiB": 23.14,
+        "PeakWorkingMiB": 55.11,
+        "CpuMs": 0,
+        "IntervalMs": 3014.8,
+        "CpuCorePercent": 0,
+        "Cycles": 22077900,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 5,
+      "metrics": {
+        "WindowMs": 151.17,
+        "ImageMs": 285.86,
+        "WorkingMiB": 196.2,
+        "PrivateMiB": 339.73,
+        "PeakWorkingMiB": 207.74,
+        "CpuMs": 15.625,
+        "IntervalMs": 3009.37,
+        "CpuCorePercent": 0.519,
+        "Cycles": 135951300,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 165.62,
+        "ImageMs": 271.27,
+        "WorkingMiB": 197.77,
+        "PrivateMiB": 339.91,
+        "PeakWorkingMiB": 207.03,
+        "CpuMs": 62.5,
+        "IntervalMs": 3007.41,
+        "CpuCorePercent": 2.078,
+        "Cycles": 116493750,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 6,
+      "metrics": {
+        "WindowMs": 29.78,
+        "ImageMs": 167.3,
+        "WorkingMiB": 43.94,
+        "PrivateMiB": 16.39,
+        "PeakWorkingMiB": 50.25,
+        "CpuMs": 0,
+        "IntervalMs": 3001.73,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "OpenPhotos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 30.96,
+        "ImageMs": 163.47,
+        "WorkingMiB": 43.88,
+        "PrivateMiB": 16.1,
+        "PeakWorkingMiB": 50.07,
+        "CpuMs": 0,
+        "IntervalMs": 3001.36,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "jpeg108",
+      "player": "Microsoft.Windows.Photos",
+      "run": 7,
+      "metrics": {
+        "WindowMs": 164.73,
+        "ImageMs": 279.58,
+        "WorkingMiB": 197.37,
+        "PrivateMiB": 339.05,
+        "PeakWorkingMiB": 210.51,
+        "CpuMs": 0,
+        "IntervalMs": 3009.68,
+        "CpuCorePercent": 0,
+        "Cycles": 164445750,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "Microsoft.Windows.Photos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 163.45,
+        "ImageMs": 450.36,
+        "WorkingMiB": 201.12,
+        "PrivateMiB": 203.78,
+        "PeakWorkingMiB": 211.54,
+        "CpuMs": 31.25,
+        "IntervalMs": 3002.81,
+        "CpuCorePercent": 1.041,
+        "Cycles": 106203150,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "OpenPhotos",
+      "run": 0,
+      "metrics": {
+        "WindowMs": 30.15,
+        "ImageMs": 198.27,
+        "WorkingMiB": 54.31,
+        "PrivateMiB": 22.62,
+        "PeakWorkingMiB": 54.97,
+        "CpuMs": 0,
+        "IntervalMs": 3001.18,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "OpenPhotos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 30.87,
+        "ImageMs": 227.74,
+        "WorkingMiB": 42.47,
+        "PrivateMiB": 14.17,
+        "PeakWorkingMiB": 46.16,
+        "CpuMs": 0,
+        "IntervalMs": 3009.64,
+        "CpuCorePercent": 0,
+        "Cycles": 221400,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "Microsoft.Windows.Photos",
+      "run": 1,
+      "metrics": {
+        "WindowMs": 149.95,
+        "ImageMs": 283.41,
+        "WorkingMiB": 194.46,
+        "PrivateMiB": 205.01,
+        "PeakWorkingMiB": 206.99,
+        "CpuMs": 46.875,
+        "IntervalMs": 3001.52,
+        "CpuCorePercent": 1.562,
+        "Cycles": 159442650,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "Microsoft.Windows.Photos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 150.67,
+        "ImageMs": 285.55,
+        "WorkingMiB": 195.68,
+        "PrivateMiB": 209.01,
+        "PeakWorkingMiB": 222.12,
+        "CpuMs": 15.625,
+        "IntervalMs": 3005.42,
+        "CpuCorePercent": 0.52,
+        "Cycles": 180841950,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "OpenPhotos",
+      "run": 2,
+      "metrics": {
+        "WindowMs": 30.11,
+        "ImageMs": 195.95,
+        "WorkingMiB": 42.2,
+        "PrivateMiB": 14.88,
+        "PeakWorkingMiB": 44.06,
+        "CpuMs": 0,
+        "IntervalMs": 3007.51,
+        "CpuCorePercent": 0,
+        "Cycles": 21133800,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "OpenPhotos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 30.88,
+        "ImageMs": 196.51,
+        "WorkingMiB": 42.25,
+        "PrivateMiB": 14.89,
+        "PeakWorkingMiB": 46.25,
+        "CpuMs": 0,
+        "IntervalMs": 3005.01,
+        "CpuCorePercent": 0,
+        "Cycles": 0,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": false,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "Microsoft.Windows.Photos",
+      "run": 3,
+      "metrics": {
+        "WindowMs": 165.67,
+        "ImageMs": 254.04,
+        "WorkingMiB": 407.04,
+        "PrivateMiB": 486.24,
+        "PeakWorkingMiB": 408.46,
+        "CpuMs": 15.625,
+        "IntervalMs": 3006.4,
+        "CpuCorePercent": 0.52,
+        "Cycles": 83542950,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    },
+    {
+      "case": "png8",
+      "player": "Microsoft.Windows.Photos",
+      "run": 4,
+      "metrics": {
+        "WindowMs": 165.99,
+        "ImageMs": 285.31,
+        "WorkingMiB": 198.83,
+        "PrivateMiB": 208.44,
+        "PeakWorkingMiB": 213.89,
+        "CpuMs": 0,
+        "IntervalMs": 3003.12,
+        "CpuCorePercent": 0,
+        "Cycles": 167269500,
+        "Width": 1260,
+        "Height": 840,
+        "Prelaunched": true,
+        "VideoAdvanced": false
+      }
+    }
+  ]
+}

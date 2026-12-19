@@ -1,0 +1,15 @@
+{
+  "name": "openphotos-store-art",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline layout for OpenPhotos Store captures. Not a runtime dependency.",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/instrument-serif": "5.3.1",
+    "@napi-rs/canvas": "1.2.1"
+  }
+}

@@ -1,0 +1,9 @@
+/target/
+/build/
+/legacy/
+/test_media/
+/dist/
+/.local/
+/store/art/node_modules/
+*.pdb
+*.ilk

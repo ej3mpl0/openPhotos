@@ -1,0 +1,939 @@
+mod actions;
+mod crop;
+mod input;
+pub use crop::Aspect;
+
+use crate::{
+    catalog::{self, Catalog, Item, Scan, Watch},
+    common::{Wake, trace},
+    files::Recycled,
+    geometry::{Point, Rect, Size, View, pt},
+    jobs::Queue,
+    media::{
+        animation::Animation,
+        depot::{Depot, Texture},
+        export::Output,
+        image::{Quality, Region, Request},
+        video::Player,
+    },
+    preferences::Preferences,
+    render::{Bitmap, Canvas},
+    shell::{self, Properties},
+    ui::{self, Action, Frame, Layout},
+    window,
+};
+use input::{Drag, TextInput};
+use std::{
+    io,
+    path::PathBuf,
+    sync::mpsc::Receiver,
+    time::{Duration, Instant},
+};
+use windows::{
+    Win32::{Foundation::HWND, UI::WindowsAndMessaging::WINDOWPLACEMENT},
+    core::Result,
+};
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub enum Mode {
+    Home,
+    Grid,
+    View,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+pub enum Popup {
+    Menu(Point),
+    Sort(Point),
+    Help,
+    Settings,
+    Confirm(Action),
+    Rename,
+}
+
+struct Undo {
+    item: Item,
+    shell: Recycled,
+    star: bool,
+}
+struct ZoomMotion {
+    from: View,
+    to: View,
+    started: Instant,
+    next: Instant,
+}
+
+pub struct App {
+    pub hwnd: HWND,
+    pub prefs: Preferences,
+    pub mode: Mode,
+    pub popup: Option<Popup>,
+    pub catalog: Catalog,
+    pub depot: Depot,
+    pub recent: Vec<Item>,
+    pub artwork: Option<[Bitmap; 2]>,
+    pub video: Option<Player>,
+    pause_on_ready: bool,
+    resume_video: bool,
+    minimized: bool,
+    video_click: bool,
+    pub animation: Option<Animation>,
+    pub view: View,
+    zoom_motion: Option<ZoomMotion>,
+    pub compare: Option<Item>,
+    pub crop: Option<Rect>,
+    pub aspect: Aspect,
+    pub vertical: bool,
+    pub info: bool,
+    pub info_scroll: f32,
+    pub metadata: Properties,
+    pub scroll: f32,
+    pub fullscreen: bool,
+    pub slideshow: bool,
+    pub controls: bool,
+    pub mouse: Point,
+    pub focus: Option<Action>,
+    pub pressed: Option<Action>,
+    pub search: bool,
+    pub input: TextInput,
+    pub rename: String,
+    pub toast: Option<(String, Instant)>,
+    pub error: Option<String>,
+    pub loading_hint: bool,
+    pub show_tip: bool,
+    pub scanning: bool,
+    pub dirty: bool,
+    pub exiting: bool,
+    pub watcher: Option<Watch>,
+    pub frame: Frame,
+    undo: Option<Undo>,
+    wake: Wake,
+    placement: Option<WINDOWPLACEMENT>,
+    scan: Queue<Scan, io::Result<Vec<Item>>>,
+    details: Queue<Item, Properties>,
+    editing: Option<Receiver<Result<Output>>>,
+    generation: u64,
+    direction: isize,
+    drag: Option<Drag>,
+    gesture: (Point, f32),
+    wheel_remainder: f32,
+    refresh_at: Option<Instant>,
+    upgrade_at: Option<Instant>,
+    slide_at: Option<Instant>,
+    hint_at: Option<Instant>,
+    hide_at: Option<Instant>,
+    tip_at: Option<Instant>,
+    save_at: Option<Instant>,
+    awake: bool,
+    trim_pending: bool,
+    initial_scan: bool,
+    ready_logged: bool,
+}
+
+fn after(ms: u64) -> Instant {
+    Instant::now() + Duration::from_millis(ms)
+}
+
+impl App {
+    pub fn new(hwnd: HWND, prefs: Preferences) -> Self {
+        let wake = Wake::new(hwnd);
+        let mut app = Self {
+            hwnd,
+            prefs,
+            mode: Mode::Home,
+            popup: None,
+            catalog: Catalog::default(),
+            depot: Depot::new(wake),
+            recent: Vec::new(),
+            artwork: None,
+            video: None,
+            animation: None,
+            view: View::default(),
+            pause_on_ready: false,
+            resume_video: false,
+            minimized: false,
+            video_click: false,
+            compare: None,
+            crop: None,
+            aspect: Aspect::Free,
+            vertical: false,
+            zoom_motion: None,
+            info: false,
+            info_scroll: 0.,
+            metadata: Vec::new(),
+            scroll: 0.,
+            fullscreen: false,
+            slideshow: false,
+            controls: true,
+            mouse: pt(-100., -100.),
+            focus: None,
+            pressed: None,
+            search: false,
+            input: TextInput::default(),
+            rename: String::new(),
+            toast: None,
+            error: None,
+            loading_hint: false,
+            show_tip: false,
+            scanning: false,
+            dirty: true,
+            exiting: false,
+            watcher: None,
+            frame: Frame::default(),
+            undo: None,
+            wake,
+            placement: None,
+            scan: Queue::new("folder", 1, wake, catalog::scan),
+            details: Queue::new("metadata", 1, wake, shell::properties),
+            editing: None,
+            generation: 0,
+            direction: 1,
+            drag: None,
+            gesture: (Point::default(), 0.),
+            wheel_remainder: 0.,
+            refresh_at: None,
+            upgrade_at: None,
+            slide_at: None,
+            hint_at: None,
+            hide_at: None,
+            tip_at: None,
+            save_at: None,
+            awake: false,
+            trim_pending: false,
+            initial_scan: false,
+            ready_logged: false,
+        };
+        app.recent_items();
+        app
+    }
+    fn recent_items(&mut self) {
+        self.recent = self
+            .prefs
+            .recent
+            .iter()
+            .map(|path| Item {
+                path: path.clone(),
+                bytes: 0,
+                changed: None,
+                video: catalog::VIDEO.contains(&catalog::extension(path).as_str()),
+            })
+            .collect();
+    }
+    pub fn has_undo(&self) -> bool {
+        self.undo.is_some()
+    }
+    pub fn label(&self) -> String {
+        match self.catalog.current() {
+            Some(file) if file.virtual_image() => "Portapapeles".into(),
+            Some(file) => file.name(),
+            None => "OpenPhotos".into(),
+        }
+    }
+    pub fn size_of(&self, item: &Item) -> Option<Size> {
+        if item.video {
+            self.video.as_ref()?.size()
+        } else {
+            self.depot.image(item).map(|p| p.original)
+        }
+    }
+    pub fn current_size(&self) -> Option<Size> {
+        self.size_of(self.catalog.current()?)
+    }
+    pub fn can_crop(&self) -> bool {
+        self.mode == Mode::View
+            && self.crop.is_none()
+            && self.compare.is_none()
+            && self.catalog.current().is_some_and(|i| !i.video)
+            && self.current_size().is_some()
+            && self.animation.is_none()
+    }
+    pub fn can_rotate_save(&self) -> bool {
+        self.view.turns != 0
+            && self.mode == Mode::View
+            && self.crop.is_none()
+            && self.catalog.current().is_some_and(|i| {
+                matches!(
+                    i.ext().as_str(),
+                    "jpeg" | "jpg" | "jpe" | "png" | "tif" | "tiff" | "bmp"
+                )
+            })
+    }
+    pub fn can_compare(&self) -> bool {
+        self.mode == Mode::View
+            && self.crop.is_none()
+            && self.catalog.current().is_some_and(|i| !i.video)
+            && (0..self.catalog.len())
+                .any(|n| n != self.catalog.index && self.catalog.at(n).is_some_and(|i| !i.video))
+    }
+    fn layout(&self, c: &Canvas) -> Layout {
+        Layout::new(self, c.area())
+    }
+    fn toast(&mut self, text: impl Into<String>) {
+        self.toast = Some((text.into(), after(2300)));
+        self.dirty = true;
+    }
+    fn save_later(&mut self) {
+        self.save_at = Some(after(700));
+    }
+    fn save(&mut self) {
+        self.save_at = None;
+        self.prefs.place = if self.fullscreen {
+            self.placement
+        } else {
+            window::placement(self.hwnd)
+        };
+        if self.prefs.save().is_err() {
+            self.toast("No se pudieron guardar las preferencias");
+        }
+    }
+    fn reveal_controls(&mut self) {
+        self.dirty |= !self.controls || self.show_tip;
+        self.controls = true;
+        self.hide_at = if self.mode == Mode::View && self.fullscreen && self.crop.is_none() {
+            Some(after(2100))
+        } else {
+            None
+        };
+        self.tip_at = self
+            .frame
+            .at(self.mouse)
+            .is_some_and(|h| !h.tip.is_empty())
+            .then(|| after(570));
+        self.show_tip = false;
+    }
+    fn activity(&mut self) {
+        self.reveal_controls();
+        self.dirty = true;
+    }
+    pub fn shutdown(&mut self) {
+        self.video = None;
+        self.animation = None;
+        self.save();
+        if self.awake {
+            window::power(false);
+        }
+    }
+    pub fn changed(&mut self) {
+        if self.watcher.as_ref().is_some_and(|w| !w.reset()) {
+            self.watcher = None;
+        }
+        self.refresh_at = Some(after(160));
+    }
+    fn scan_folder(&mut self) {
+        self.refresh_at = None;
+        if self.catalog.dir.as_os_str().is_empty() && !self.catalog.collection {
+            return;
+        }
+        self.generation += 1;
+        self.scanning = true;
+        let collection = self
+            .catalog
+            .collection
+            .then(|| self.prefs.stars.iter().cloned().collect());
+        self.scan.replace([Scan {
+            dir: self.catalog.dir.clone(),
+            id: self.generation,
+            collection,
+        }]);
+    }
+    fn title(&self) {
+        let title = match self.mode {
+            Mode::Home => "OpenPhotos".into(),
+            Mode::View => format!("{}  —  OpenPhotos", self.label()),
+            Mode::Grid => format!("{}  —  Galería  —  OpenPhotos", self.catalog.title()),
+        };
+        window::title(self.hwnd, &title);
+    }
+    fn reset(&mut self) {
+        self.zoom_motion = None;
+        self.artwork = None;
+        self.video = None;
+        self.animation = None;
+        self.error = None;
+        self.info_scroll = 0.;
+        self.metadata.clear();
+        self.view = View::default();
+        self.crop = None;
+        self.compare = None;
+        self.catalog = Catalog::default();
+        self.watcher = None;
+        self.generation += 1;
+        self.initial_scan = false;
+        self.scanning = false;
+        self.scroll = 0.;
+        self.search = false;
+        self.popup = None;
+        self.slideshow = false;
+        self.slide_at = None;
+        self.toast = None;
+        self.hint_at = None;
+        self.refresh_at = None;
+        self.upgrade_at = None;
+        self.focus = None;
+        self.pressed = None;
+        self.drag = None;
+        self.depot.select(Vec::new(), Vec::new(), 1920);
+        self.dirty = true;
+    }
+    fn home(&mut self) {
+        self.reset();
+        self.depot.clear();
+        self.trim_pending = true;
+        self.mode = Mode::Home;
+        if self.fullscreen {
+            self.set_fullscreen(false);
+        }
+        self.recent_items();
+        self.title();
+        self.activity();
+    }
+    fn favorites(&mut self, c: &Canvas) {
+        self.reset();
+        self.depot.clear();
+        self.catalog.collection = true;
+        self.grid(c);
+        self.scan_folder();
+    }
+    pub fn open(&mut self, c: &Canvas, path: PathBuf) {
+        let path = std::path::absolute(&path).unwrap_or(path);
+        if !path.exists() {
+            self.toast("El archivo o la carpeta ya no está disponible");
+            return;
+        }
+        let folder = path.is_dir();
+        let different = if folder {
+            path != self.catalog.dir
+        } else {
+            path.parent() != Some(&self.catalog.dir)
+        };
+        self.reset();
+        if different {
+            self.depot.clear();
+        }
+        self.initial_scan = true;
+        self.catalog.dir = if folder {
+            path.clone()
+        } else {
+            path.parent().unwrap_or(&path).into()
+        };
+        self.watcher = Watch::open(&self.catalog.dir);
+        self.scan_folder();
+        if folder {
+            self.mode = Mode::Grid;
+            if self.fullscreen {
+                self.set_fullscreen(false);
+            }
+            self.title();
+        } else {
+            self.mode = Mode::View;
+            self.catalog.items.push(Item::file(path));
+            self.catalog.reselect(&self.prefs.stars, None);
+            self.activate(c);
+        }
+        self.activity();
+    }
+    fn apply_scan(&mut self, c: &Canvas, items: Vec<Item>) {
+        let old = self.catalog.current().cloned();
+        let initial = std::mem::take(&mut self.initial_scan);
+        self.catalog.items = items;
+        let mut select = old.as_ref().map(|i| i.path.clone());
+        if let Some(path) = &select
+            && !self.catalog.items.iter().any(|i| &i.path == path)
+        {
+            if let Some(i) = self
+                .catalog
+                .items
+                .iter()
+                .find(|f| f.path.as_os_str().eq_ignore_ascii_case(path.as_os_str()))
+            {
+                select = Some(i.path.clone());
+            } else if initial
+                && let Some(file) = old.clone()
+                && path.exists()
+            {
+                self.catalog.items.insert(0, file);
+            }
+        }
+        self.catalog.reselect(&self.prefs.stars, select.as_deref());
+        if self
+            .compare
+            .as_ref()
+            .is_some_and(|a| !self.catalog.items.contains(a) || Some(a) == self.catalog.current())
+        {
+            self.compare = None;
+        }
+        let changed = old.as_ref() != self.catalog.current();
+        if changed && !initial && matches!(self.popup, Some(Popup::Confirm(_) | Popup::Rename)) {
+            self.popup = None;
+            self.toast("La selección ha cambiado");
+        }
+        if self.mode == Mode::View {
+            if self.catalog.len() == 0 {
+                self.grid(c);
+            } else if changed {
+                self.activate(c);
+            } else {
+                self.schedule(c);
+            }
+        } else {
+            self.scroll = self.scroll.min(self.layout(c).grid.max_scroll());
+        }
+        self.dirty = true;
+    }
+    fn schedule(&mut self, c: &Canvas) {
+        let mut focus = Vec::new();
+        let mut neighbors = Vec::new();
+        if self.mode == Mode::View {
+            if let Some(i) = self.catalog.current() {
+                focus.push(i.clone());
+            }
+            if let Some(i) = &self.compare {
+                focus.push(i.clone());
+            }
+            for offset in [self.direction, -self.direction, 2 * self.direction] {
+                if let Some(i) = self.catalog.at(self.catalog.step(offset))
+                    && !i.video
+                    && !focus.contains(i)
+                    && !neighbors.contains(i)
+                {
+                    neighbors.push(i.clone());
+                }
+            }
+        }
+        let edge = ((c.area().w.max(c.area().h) * c.dpi * 1.12) as u32).max(1440);
+        self.depot.select(focus, neighbors, edge);
+    }
+    fn metadata(&mut self) {
+        self.info_scroll = 0.;
+        self.metadata.clear();
+        self.details.replace(
+            self.catalog
+                .current()
+                .filter(|_| self.info && self.mode == Mode::View)
+                .cloned(),
+        );
+    }
+    fn activate(&mut self, c: &Canvas) {
+        self.zoom_motion = None;
+        self.video = None;
+        self.video_click = false;
+        self.pause_on_ready = false;
+        self.resume_video = false;
+        self.animation = None;
+        self.error = None;
+        self.loading_hint = false;
+        self.hint_at = Some(after(190));
+        self.upgrade_at = None;
+        self.ready_logged = false;
+        self.mode = Mode::View;
+        self.search = false;
+        self.crop = None;
+        if self.compare.is_none() {
+            self.view = View::default();
+        }
+        self.title();
+        self.schedule(c);
+        self.metadata();
+        let Some(file) = self.catalog.current().cloned() else {
+            return;
+        };
+        if file.video {
+            self.loading_hint = true;
+        }
+        self.slide_timer();
+        self.dirty = true;
+        self.activity();
+    }
+    pub fn needs_player(&self) -> bool {
+        self.mode == Mode::View
+            && self.video.is_none()
+            && self.error.is_none()
+            && self.catalog.current().is_some_and(|item| item.video)
+    }
+    pub fn start_player(&mut self, c: &Canvas) {
+        let Some(file) = self.catalog.current() else {
+            return;
+        };
+        match Player::open(
+            &file.path,
+            c,
+            self.wake,
+            self.prefs.audio,
+            self.prefs.looping && !self.slideshow,
+        ) {
+            Ok(v) => self.video = Some(v),
+            Err(e) => {
+                trace(format_args!("video open error {:?}", e.code()));
+                self.video_error();
+            }
+        }
+        self.dirty = true;
+    }
+    fn video_error(&mut self) {
+        self.video = None;
+        self.error =
+            Some("El archivo está dañado o Windows no dispone del códec necesario.".into());
+        self.slide_timer();
+        self.dirty = true;
+    }
+    fn slide_timer(&mut self) {
+        self.slide_at =
+            if !self.minimized && self.slideshow && self.video.is_none() && !self.needs_player() {
+                Some(Instant::now() + Duration::from_secs(self.prefs.interval as u64))
+            } else {
+                None
+            };
+    }
+    fn set_fullscreen(&mut self, value: bool) {
+        if value == self.fullscreen {
+            return;
+        }
+        self.fullscreen = value;
+        window::fullscreen(self.hwnd, value, &mut self.placement);
+        self.activity();
+    }
+    fn grid(&mut self, c: &Canvas) {
+        if self.catalog.dir.as_os_str().is_empty() && !self.catalog.collection {
+            return;
+        }
+        self.zoom_motion = None;
+        self.mode = Mode::Grid;
+        self.set_fullscreen(false);
+        self.slideshow = false;
+        self.slide_at = None;
+        self.video = None;
+        self.animation = None;
+        self.compare = None;
+        self.error = None;
+        self.crop = None;
+        self.popup = None;
+        self.hint_at = None;
+        self.upgrade_at = None;
+        self.schedule(c);
+        self.title();
+        self.reveal(c);
+        self.activity();
+    }
+    fn reveal(&mut self, c: &Canvas) {
+        self.scroll = self.layout(c).grid.reveal(self.catalog.index, self.scroll);
+        self.dirty = true;
+    }
+    fn select(&mut self, c: &Canvas, index: usize) {
+        if index >= self.catalog.len() {
+            return;
+        }
+        if self.compare.is_some()
+            && self
+                .catalog
+                .at(index)
+                .is_some_and(|i| i.video || Some(i) == self.compare.as_ref())
+        {
+            self.compare = None;
+        }
+        if self.mode == Mode::View && self.catalog.index == index {
+            return;
+        }
+        self.toast = None;
+        self.direction = if index >= self.catalog.index { 1 } else { -1 };
+        self.catalog.index = index;
+        self.activate(c);
+    }
+    fn step(&mut self, c: &Canvas, delta: isize) {
+        let n = self.catalog.len();
+        if n < 2 {
+            if self.slideshow
+                && let Some(v) = &mut self.video
+                && v.ended
+            {
+                let _ = v.toggle();
+            }
+            return;
+        }
+        for i in 1..=n {
+            let at = self.catalog.step(i as isize * delta);
+            if let Some(pin) = &self.compare
+                && self.catalog.at(at).is_some_and(|f| f.video || f == pin)
+            {
+                continue;
+            }
+            if self.mode == Mode::Grid {
+                self.catalog.index = at;
+                self.reveal(c);
+            } else {
+                self.select(c, at);
+            }
+            return;
+        }
+    }
+    fn request_detail(&mut self, c: &Canvas) {
+        self.upgrade_at = None;
+        if self.mode != Mode::View {
+            return;
+        }
+        let layout = self.layout(c);
+        let mut requests = Vec::new();
+        for (file, area) in [
+            (self.catalog.current(), layout.image),
+            (self.compare.as_ref(), layout.pinned),
+        ] {
+            let Some(item) = file else {
+                continue;
+            };
+            let Some(image) = self.depot.photos.get(item) else {
+                continue;
+            };
+            if image.animated
+                || image.size == image.original
+                || !matches!(image.texture, Texture::Bitmap(_))
+                || item.virtual_image()
+            {
+                continue;
+            }
+            let scale = self.view.scale(area, image.original, c.dpi);
+            if scale * image.original.edge() as f32 > image.size.edge() as f32 * 1.035 {
+                let dest = self.view.bounds(area, image.original, c.dpi);
+                let region = Region::visible(area, dest, image.original, self.view.turns);
+                let edge = ((region.size.edge() as f32 * scale * 1.12).ceil() as u32)
+                    .min(region.size.edge());
+                requests.push(Request {
+                    item: item.clone(),
+                    quality: Quality::Detail(region, edge),
+                });
+            }
+        }
+        self.depot.request_details(requests);
+    }
+    pub fn minimized(&mut self, c: &Canvas, minimized: bool) {
+        if self.minimized == minimized {
+            return;
+        }
+        self.minimized = minimized;
+        if minimized {
+            self.depot.suspend();
+            self.upgrade_at = None;
+            c.trim();
+        } else {
+            if std::mem::take(&mut self.resume_video)
+                && let Some(v) = &mut self.video
+                && !v.playing()
+                && !v.ended
+            {
+                let _ = v.toggle();
+            }
+            self.schedule(c);
+            self.dirty = true;
+        }
+        self.slide_timer();
+    }
+    pub fn resized(&mut self, c: &Canvas) {
+        if let Some(motion) = self.zoom_motion.take() {
+            self.view = motion.to;
+        }
+        if self.mode == Mode::Grid {
+            self.scroll = self.scroll.min(self.layout(c).grid.max_scroll());
+        }
+        if self.mode == Mode::View {
+            self.upgrade_at = Some(after(130));
+        }
+        self.dirty = true;
+    }
+    pub fn device_lost(&mut self) {
+        self.artwork = None;
+        self.video = None;
+        self.animation = None;
+        self.depot.clear();
+    }
+    pub fn restore(&mut self, c: &Canvas) {
+        if self.mode == Mode::View && self.catalog.current().is_some_and(Item::virtual_image) {
+            self.home();
+            self.toast("Vuelve a pegar la imagen del portapapeles");
+        } else if self.mode == Mode::View {
+            let pause = self.pause_on_ready;
+            self.activate(c);
+            self.pause_on_ready = pause;
+        }
+        self.dirty = true;
+    }
+    pub fn draw(&mut self, c: &Canvas) -> Result<()> {
+        self.dirty = false;
+        if self.mode == Mode::Home && self.artwork.is_none() && c.area().w >= 670. {
+            self.artwork = ui::artwork(c);
+        }
+        c.begin(ui::BG);
+        self.frame = ui::paint(c, self);
+        c.finish()?;
+        if std::mem::take(&mut self.trim_pending) {
+            c.trim();
+        }
+        self.depot
+            .request_thumbs(std::mem::take(&mut self.frame.thumbs));
+        if self.info_scroll > self.frame.info_height {
+            self.info_scroll = self.frame.info_height;
+            self.dirty = true;
+        }
+        if self.mode == Mode::View
+            && !self.ready_logged
+            && let Some(item) = self.catalog.current()
+            && (self.video.as_ref().and_then(Player::frame).is_some()
+                || self.depot.photos.get(item).is_some())
+        {
+            self.ready_logged = true;
+            self.hint_at = None;
+            self.prefs.remember(&item.path);
+            self.save_later();
+            trace("presented");
+        }
+        Ok(())
+    }
+
+    pub fn update(&mut self, c: &Canvas, now: Instant) {
+        let due = |t: Option<Instant>| t.is_some_and(|at| at <= now);
+        if let Some(motion) = &mut self.zoom_motion
+            && motion.next <= now
+        {
+            let elapsed = now.saturating_duration_since(motion.started).as_secs_f32();
+            let t = ((elapsed + 0.009) / 0.101).min(1.);
+            self.view = motion.from.between(motion.to, 1. - (1. - t).powi(3));
+            self.dirty = true;
+            if t >= 1. {
+                self.zoom_motion = None;
+            } else {
+                motion.next = now + Duration::from_millis(12);
+            }
+        }
+        if due(self.refresh_at) {
+            self.scan_folder();
+        }
+        if let Some((job, result)) = self.scan.take()
+            && self.generation == job.id
+        {
+            self.scanning = false;
+            match result {
+                Ok(items) => self.apply_scan(c, items),
+                Err(_) => self.toast("No se pudo leer la carpeta"),
+            }
+        }
+        if let Some((item, rows)) = self.details.take()
+            && Some(&item) == self.catalog.current()
+        {
+            self.metadata = rows;
+            self.dirty = true;
+        }
+        if self.depot.update(c) {
+            self.dirty = true;
+        }
+        if std::mem::take(&mut self.depot.needs_detail) && self.upgrade_at.is_none() {
+            self.upgrade_at = Some(after(100));
+        }
+        if self.mode == Mode::View
+            && self.animation.is_none()
+            && let Some(i) = self.catalog.current()
+            && self.depot.photos.get(i).is_some_and(|img| img.animated)
+        {
+            self.animation = Animation::start(i.path.clone(), self.wake);
+        }
+        if !self.minimized
+            && let Some(animation) = &mut self.animation
+        {
+            self.dirty |= animation.update(c, now);
+        }
+        if let Some(v) = &mut self.video {
+            match v.update(c, now) {
+                Ok(changed) => {
+                    self.dirty |= changed;
+                    if v.frame().is_some() && self.pause_on_ready && v.playing() {
+                        self.pause_on_ready = false;
+                        if v.toggle().is_ok() {
+                            trace("paused at first frame");
+                            self.dirty = true;
+                        }
+                    }
+                    if self.minimized && v.playing() && v.frame().is_some() && v.toggle().is_ok() {
+                        self.resume_video = true;
+                    }
+                    if v.ended && self.slideshow && self.popup.is_none() && !self.minimized {
+                        self.step(c, 1);
+                    }
+                }
+                Err(e) => {
+                    trace(format_args!("video decode error {:?}", e.code()));
+                    self.video_error();
+                }
+            }
+        }
+        let awake =
+            !self.minimized && (self.slideshow || self.video.as_ref().is_some_and(Player::playing));
+        if self.awake != awake {
+            window::power(awake);
+            self.awake = awake;
+        }
+        if due(self.upgrade_at) {
+            self.request_detail(c);
+        }
+        if due(self.hint_at) {
+            self.hint_at = None;
+            self.loading_hint = true;
+            self.dirty = true;
+        }
+        if due(self.slide_at) {
+            self.slide_timer();
+            if self.popup.is_none() {
+                self.step(c, 1);
+            }
+        }
+        if due(self.hide_at) {
+            self.hide_at = None;
+            let l = self.layout(c);
+            if self.popup.is_none()
+                && self.pressed.is_none()
+                && self.focus.is_none()
+                && !l.top.contains(self.mouse)
+                && !l.footer.contains(self.mouse)
+                && !l.side.contains(self.mouse)
+            {
+                self.controls = false;
+                self.dirty = true;
+            }
+        }
+        if due(self.tip_at) {
+            self.tip_at = None;
+            self.show_tip = true;
+            if self.frame.at(self.mouse).is_some_and(|h| !h.tip.is_empty()) {
+                self.dirty = true;
+            }
+        }
+        if self.toast.as_ref().is_some_and(|(_, t)| *t <= now) {
+            self.toast = None;
+            self.dirty = true;
+        }
+        if due(self.save_at) {
+            self.save();
+        }
+        self.finish_edit(c);
+    }
+
+    pub fn deadline(&self) -> Option<Instant> {
+        if self.dirty && !self.minimized {
+            return Some(Instant::now());
+        }
+        [
+            self.slide_at,
+            self.hide_at,
+            self.hint_at,
+            self.refresh_at,
+            self.upgrade_at,
+            self.tip_at,
+            self.save_at,
+            self.zoom_motion.as_ref().map(|m| m.next),
+            self.toast.as_ref().map(|(_, at)| *at),
+            self.video.as_ref().and_then(Player::deadline),
+            self.animation
+                .as_ref()
+                .filter(|_| !self.minimized)
+                .and_then(|a| a.deadline),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+}
