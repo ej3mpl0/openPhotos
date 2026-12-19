@@ -48,9 +48,9 @@ fn message_sink() -> windows::Win32::Foundation::HWND {
     hwnd
 }
 
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(PathBuf);
 impl Scratch {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
             "openphotos-test-{}-{:?}-{}",
             std::process::id(),
@@ -63,7 +63,7 @@ impl Scratch {
         fs::create_dir(&path).unwrap();
         Self(path)
     }
-    fn path(&self, name: &str) -> PathBuf {
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 }

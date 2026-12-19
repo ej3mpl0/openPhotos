@@ -11,7 +11,9 @@ When you paste, the app reads the relevant image, file or text from the Windows 
 
 ## What stays on your device
 
-OpenPhotos stores preferences, window position, favorite file paths and up to eight recent paths in `openphotos.ini`. Recent history is on by default. File paths may include personal names. The file is stored as plain text in your Windows user profile by default. It relies on Windows file permissions and is not separately encrypted by the app. In-memory previews are released when the app closes.
+OpenPhotos stores preferences, window position, favorite file paths and up to eight recent paths in `openphotos.ini`. Recent history is on by default. You can see recent items on the home screen and favorites with **Ctrl+L**. In-memory previews are released when the app closes.
+
+File paths can include personal names. Starting with version 1.0.2, OpenPhotos encrypts saved paths with Windows Data Protection (DPAPI) for your Windows account. Other settings, such as volume and window size, remain in plain text. Apps running under your Windows account may also be able to read the paths. Versions 1.0.0 and 1.0.1 stored paths in plain text. The new version protects existing paths the next time it successfully saves settings.
 
 ## Your controls
 

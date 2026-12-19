@@ -204,6 +204,9 @@ impl App {
             ready_logged: false,
         };
         app.recent_items();
+        if app.prefs.read_only() {
+            app.toast("Couldn't read settings. Changes won't be saved.");
+        }
         app
     }
     fn recent_items(&mut self) {

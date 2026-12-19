@@ -1,6 +1,6 @@
 # Privacidad de OpenPhotos
 
-**Versión 1.0.1 · 19 de diciembre de 2026 · Editor Ejemplo**
+**Versión 1.0.2 · 19 de diciembre de 2026 · Editor Ejemplo**
 
 OpenPhotos es un visor local para Windows. Puedes usarlo sin cuenta y sin conexión. La aplicación no incorpora publicidad, analítica, telemetría ni un servicio de almacenamiento. El editor no recibe tus fotos, vídeos, metadatos ni el historial de uso.
 
@@ -12,7 +12,9 @@ Al pegar, el visor lee la imagen o el archivo que hayas copiado. Al copiar, pued
 
 ## Qué se conserva
 
-OpenPhotos guarda las preferencias, la posición de la ventana, las rutas marcadas como favoritas y, si el historial está activo, hasta ocho rutas recientes. Las rutas pueden incluir nombres de carpetas personales. Los datos se guardan en texto plano para tu usuario.
+OpenPhotos guarda las preferencias, la posición de la ventana, las rutas marcadas como favoritas y hasta ocho rutas recientes si el historial está activo. El historial está activado de forma predeterminada. Puedes ver los recientes en la pantalla de inicio y los favoritos con **Ctrl+L**.
+
+Las rutas pueden incluir nombres personales. Desde la versión 1.0.2, OpenPhotos las cifra con la protección de datos de Windows (DPAPI) para tu cuenta. Otras aplicaciones que se ejecuten con tu misma cuenta podrían leerlas. El volumen, la posición de la ventana y los demás ajustes se guardan en texto plano. Las versiones 1.0.0 y 1.0.1 guardaban también las rutas en texto plano. La nueva versión las cifra la próxima vez que guarda correctamente la configuración.
 
 - En la versión portátil y el instalador, la ruta predeterminada es `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Si has definido `OPENPHOTOS_HOME` se usa ese directorio.
 - En la versión MSIX, Windows puede redirigir los archivos locales al espacio privado del paquete. Desde Configuración de Windows puedes restablecer los datos de la aplicación.

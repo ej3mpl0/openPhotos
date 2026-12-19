@@ -69,6 +69,8 @@ También puedes arrastrar la barra de tiempo, ampliar un fotograma y copiarlo o 
 
 OpenPhotos guarda ajustes, rutas de favoritos y, si está activado el historial, hasta ocho rutas recientes en `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Puedes borrar o desactivar el historial desde el inicio. Estas acciones conservan tus archivos y favoritos. La galería usa las miniaturas de Windows y mantiene una caché temporal en memoria.
 
+Desde la versión 1.0.2, el visor cifra las rutas para tu cuenta de Windows la próxima vez que guarda la configuración. Las versiones anteriores pueden sobrescribir estas listas porque no saben leerlas. Si Windows no puede descifrarlas, OpenPhotos conserva el archivo sin modificarlo. Para recuperarlas, usa la cuenta y el equipo originales.
+
 En **Settings → Default apps** puedes abrir la configuración de Windows y elegir las extensiones. Con el instalador o la edición portátil, este botón registra OpenPhotos para tu usuario. La edición MSIX utiliza la declaración de formatos del paquete. En todos los casos tú eliges el visor predeterminado.
 
 Para retirar la edición portátil, ejecuta `OpenPhotos.exe --unregister` antes de borrar el programa si habías activado el registro. Si usaste el instalador o la Store, desinstala desde Configuración de Windows. El instalador conserva tus ajustes y favoritos. Para eliminarlos, cierra OpenPhotos y borra el archivo de preferencias. Consulta la [política de privacidad](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md).

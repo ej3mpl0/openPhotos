@@ -1,3 +1,5 @@
+mod paths;
+
 use crate::media::video::Audio;
 use std::{
     collections::HashSet,
@@ -45,6 +47,7 @@ pub struct Preferences {
     pub backdrop: Backdrop,
     pub place: Option<WINDOWPLACEMENT>,
     pub tile: u32,
+    read_only: bool,
 }
 
 impl Default for Preferences {
@@ -61,6 +64,7 @@ impl Default for Preferences {
             backdrop: Backdrop::Dark,
             place: None,
             tile: 210,
+            read_only: false,
         }
     }
 }
@@ -73,26 +77,53 @@ fn base() -> Option<PathBuf> {
 
 impl Preferences {
     pub fn load() -> Self {
-        let Some(text) = base().and_then(|b| fs::read_to_string(b.join("openphotos.ini")).ok())
-        else {
-            return Self::default();
-        };
-        Self::parse(&text)
+        base().as_deref().map(Self::load_from).unwrap_or_default()
+    }
+    fn load_from(dir: &Path) -> Self {
+        match fs::read_to_string(dir.join("openphotos.ini")) {
+            Ok(text) => Self::parse(&text),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Self::default(),
+            Err(_) => Self {
+                read_only: true,
+                history: false,
+                ..Self::default()
+            },
+        }
+    }
+    pub fn read_only(&self) -> bool {
+        self.read_only
+    }
+    fn restore_path(&mut self, key: &str, value: &str) -> bool {
+        if !Path::new(value).is_absolute() {
+            return false;
+        }
+        match key {
+            "star" => {
+                self.stars.insert(value.into());
+            }
+            "recent" => {
+                if self.recent.len() < 8 {
+                    self.recent.push(value.into())
+                }
+            }
+            _ => return false,
+        }
+        true
     }
     fn parse(text: &str) -> Self {
         let mut p = Self::default();
+        let mut protected = None;
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
             let on = value == "1";
             match key {
-                "star" if Path::new(value).is_absolute() => {
-                    p.stars.insert(value.into());
+                // Releases through 1.0.1 used individual plaintext entries.
+                "star" | "recent" => {
+                    p.restore_path(key, value);
                 }
-                "recent" if Path::new(value).is_absolute() && p.recent.len() < 8 => {
-                    p.recent.push(value.into())
-                }
+                "paths.dpapi" => protected = Some(value),
                 "history" => p.history = on,
                 "strip" => p.strip = on,
                 "wheel" => p.wheel_navigation = on,
@@ -134,13 +165,33 @@ impl Preferences {
                 _ => {}
             }
         }
+        if let Some(data) = protected {
+            p.recent.clear();
+            p.stars.clear();
+            let valid = paths::unprotect(data).is_ok_and(|list| {
+                list.lines().all(|line| {
+                    line.split_once('=')
+                        .is_some_and(|(key, value)| p.restore_path(key, value))
+                })
+            });
+            if !valid {
+                // Another account or a damaged file must never replace a list
+                // that the original owner may still be able to recover.
+                p.read_only = true;
+                p.history = false;
+                p.stars.clear();
+            }
+        }
         if !p.history {
             p.recent.clear();
         }
         p
     }
-    fn encode(&self) -> String {
+    fn encode(&self) -> io::Result<String> {
         use std::fmt::Write;
+        if self.read_only {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let mut text = String::new();
         for (k, v) in [
             ("history", self.history),
@@ -168,26 +219,37 @@ impl Preferences {
                 (p.showCmd == SW_SHOWMAXIMIZED.0 as u32) as u8
             );
         }
+        let mut paths = String::new();
         if self.history {
             for path in &self.recent {
-                let _ = writeln!(text, "recent={}", path.display());
+                let _ = writeln!(paths, "recent={}", path.display());
             }
         }
         let mut stars: Vec<_> = self.stars.iter().collect();
         stars.sort();
         for path in stars {
-            let _ = writeln!(text, "star={}", path.display());
+            let _ = writeln!(paths, "star={}", path.display());
         }
-        text
+        if !paths.is_empty() {
+            let _ = writeln!(text, "paths.dpapi={}", paths::protect(&paths)?);
+        }
+        Ok(text)
     }
     pub fn save(&self) -> io::Result<()> {
         let Some(dir) = base() else {
             return Ok(());
         };
-        fs::create_dir_all(&dir)?;
+        self.save_to(&dir)
+    }
+    fn save_to(&self, dir: &Path) -> io::Result<()> {
+        let text = self.encode()?;
+        fs::create_dir_all(dir)?;
         let tmp = dir.join(format!("openphotos.{}.tmp", std::process::id()));
-        fs::write(&tmp, self.encode())?;
-        fs::rename(tmp, dir.join("openphotos.ini"))
+        fs::write(&tmp, text)
+            .and_then(|()| fs::rename(&tmp, dir.join("openphotos.ini")))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&tmp);
+            })
     }
     pub fn remember(&mut self, path: &Path) {
         if self.history && path.is_absolute() {
@@ -211,6 +273,8 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checks::Scratch;
+
     #[test]
     fn bounded_settings_and_unicode_round_trip() {
         let mut p = Preferences::parse("volume=214\ninterval=0\ntile=9999");
@@ -219,10 +283,77 @@ mod tests {
         p.stars.insert(path.into());
         p.remember(path);
         p.remember(path);
-        let b = Preferences::parse(&p.encode());
+        let b = Preferences::parse(&p.encode().unwrap());
         assert_eq!(b.recent, vec![path]);
         assert!(b.stars.contains(path));
         p.history = false;
-        assert!(Preferences::parse(&p.encode()).recent.is_empty());
+        assert!(Preferences::parse(&p.encode().unwrap()).recent.is_empty());
+    }
+
+    #[test]
+    fn legacy_paths_migrate_on_save_without_plaintext_copies() {
+        let scratch = Scratch::new();
+        let dir = scratch.path("");
+        let file = scratch.path("openphotos.ini");
+        let recent = r"C:\Pictures\Renée & Zoe = 海.jpg";
+        let star = r"\\server\photos\Holiday 2026.mp4";
+        let legacy = format!("muted=1\r\nrecent={recent}\r\nstar={star}\r\n");
+        fs::write(&file, &legacy).unwrap();
+        let settings = Preferences::load_from(&dir);
+        assert_eq!(fs::read_to_string(&file).unwrap(), legacy);
+        settings.save_to(&dir).unwrap();
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(text.contains("paths.dpapi="));
+        assert!(!text.contains(recent) && !text.contains(star));
+        assert!(
+            !text
+                .lines()
+                .any(|s| s.starts_with("star=") || s.starts_with("recent="))
+        );
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let restored = Preferences::load_from(&dir);
+        assert!(restored.audio.muted && !restored.read_only());
+        assert_eq!(restored.recent, vec![Path::new(recent)]);
+        assert!(restored.stars.contains(Path::new(star)));
+    }
+
+    #[test]
+    fn unreadable_settings_are_never_overwritten() {
+        let scratch = Scratch::new();
+        let dir = scratch.path("");
+        let file = scratch.path("openphotos.ini");
+        for data in [
+            "paths.dpapi=".as_bytes(),
+            b"paths.dpapi=bad!",
+            b"paths.dpapi=ZGF0YQ==",
+            b"history=1\nrecent=C:\\legacy.jpg\npaths.dpapi=broken",
+            &[0xff, 0xfe, 0x00],
+        ] {
+            fs::write(&file, data).unwrap();
+            let settings = Preferences::load_from(&dir);
+            assert!(settings.read_only() && !settings.history);
+            assert!(settings.stars.is_empty() && settings.recent.is_empty());
+            assert!(settings.save_to(&dir).is_err());
+            assert_eq!(fs::read(&file).unwrap(), data);
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        }
+    }
+
+    #[test]
+    fn clearing_history_removes_only_the_recent_paths() {
+        let mut settings = Preferences::default();
+        for i in 0..10 {
+            settings.remember(Path::new(&format!(r"C:\Pictures\{i}.jpg")));
+        }
+        let star = Path::new(r"C:\Photos\winter.jpg");
+        settings.stars.insert(star.into());
+        let mut settings = Preferences::parse(&settings.encode().unwrap());
+        assert_eq!(settings.recent.len(), 8);
+        assert_eq!(settings.recent[0], Path::new(r"C:\Pictures\9.jpg"));
+        settings.recent.clear();
+        let mut settings = Preferences::parse(&settings.encode().unwrap());
+        assert!(settings.recent.is_empty());
+        assert!(settings.stars.remove(star));
+        assert!(!settings.encode().unwrap().contains("paths.dpapi="));
     }
 }

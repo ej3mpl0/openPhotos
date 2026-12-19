@@ -221,7 +221,7 @@ fn run() -> Result<()> {
 
 fn main() {
     if let Err(e) = run() {
-        trace(format_args!("fatal {e}"));
+        trace(format_args!("fatal {:?}", e.code()));
         window::message(&format!(
             "OpenPhotos couldn't complete the operation.\n\n{e}"
         ));

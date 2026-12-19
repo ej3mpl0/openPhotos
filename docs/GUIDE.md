@@ -69,6 +69,10 @@ Drag the timeline to seek. You can zoom in on a frame, copy it or save it. A sli
 
 OpenPhotos keeps settings, favorite paths and up to eight recent paths in `%LOCALAPPDATA%\OpenPhotos\openphotos.ini`. Select **Clear history** on the home screen, or turn off **Remember recent files** in Settings. Both actions preserve your favorites and media. **Settings → Privacy policy** opens the [privacy policy](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md) in your browser.
 
+Version 1.0.2 and later encrypt saved paths with Windows Data Protection for your account. Paths from earlier versions migrate on the next successful save. Avoid sharing one settings file with older versions, which cannot read the encrypted list and may replace it.
+
+If Windows cannot unlock the list, OpenPhotos leaves the original settings file untouched. Use the original Windows account and PC to recover the list. To start fresh in the desktop edition, close OpenPhotos and move `openphotos.ini` to a safe place before opening the app again.
+
 **Settings → Default apps** opens Windows Settings so you can choose file associations. For a portable copy, keep the executable in a stable directory. To remove its optional registration, run `OpenPhotos.exe --unregister` before removing the file. The installer and Store versions can be uninstalled through Windows Settings.
 
 Playback uses Media Foundation. Some HEIC, AVIF or RAW images and HEVC, MKV or WebM videos may require additional Windows codecs. **More options → Open with…** hands an unsupported file to another viewer.

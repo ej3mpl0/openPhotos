@@ -31,7 +31,7 @@ The Microsoft Store distribution uses an x64 MSIX package. GitHub releases provi
    .\tools\store.ps1
    ```
 
-   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.0.1.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
+   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.0.2.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
 
 4. Upload the `.msix` file under your reserved product. [Microsoft signs MSIX packages during Store distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). This build is unsigned for local sideloading. To try the app directly, use the installer or portable ZIP.
 
@@ -41,7 +41,7 @@ The manifest declares `runFullTrust` to run the Win32 desktop process with the c
 
 Choose **Photo + video** with no subcategory. See [Microsoft's MSIX category list](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories).
 
-For personal information, select **Yes, my product uses personal information**. OpenPhotos reads local media and metadata, including possible embedded coordinates. It stores paths to favorites and recent files in the user's profile. The publisher does not receive those files or paths. Use the public [privacy policy](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md) for this release. If publishing a fork, review the [Microsoft Store privacy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information) and provide a policy that reflects your own build and publisher.
+For personal information, select **Yes, my product uses personal information**. OpenPhotos reads local media and metadata, including possible embedded coordinates. It stores paths to favorites and recent files in the user's profile, encrypted with Windows Data Protection for that user. The publisher does not receive those files or paths. Use the public [privacy policy](https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md) for this release. If publishing a fork, review the [Microsoft Store privacy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information) and provide a policy that reflects your own build and publisher.
 
 The [hardware fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements) are optional. The following recommendations target large photos and video playback. The published benchmarks did not establish minimum RAM, GPU feature level or dedicated VRAM requirements.
 

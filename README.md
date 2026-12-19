@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-Setup-1.0.1-x64.exe"><strong>Download for Windows x64</strong></a>
-  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-1.0.1-windows-x64.zip">Portable ZIP</a>
+  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-Setup-1.0.2-x64.exe"><strong>Download for Windows x64</strong></a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-1.0.2-windows-x64.zip">Portable ZIP</a>
   · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
   · <a href="docs/benchmarks/README.md">Benchmarks</a>
   · <a href="https://github.com/ej3mpl0/openPhotos/releases">Releases</a>
@@ -57,10 +57,10 @@ The first image can be a preview. Results depend on the machine, file and cache 
 
 OpenPhotos runs on x64 PCs with Windows 10 version 2004 or later. The viewer, keyboard help, setup wizard and bundled [user guide](docs/GUIDE.md) are in English. On Windows 11 the viewer uses [native rounded corners](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) in a restored window.
 
-- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-Setup-1.0.1-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
-- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/OpenPhotos-1.0.1-windows-x64.zip)** includes the 1.45 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
+- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-Setup-1.0.2-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
+- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-1.0.2-windows-x64.zip)** includes the 1.47 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
 
-The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.1/SHA256SUMS.txt) or build from source.
+The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/SHA256SUMS.txt) or build from source.
 
 To choose which files OpenPhotos should open, go to **Settings → Default apps**. Windows keeps your current defaults until you change them.
 
@@ -77,7 +77,7 @@ OpenPhotos uses Win32, Direct2D and DirectWrite. It starts with a WARP software 
 - The requested photo takes priority over neighboring files. Obsolete requests are dropped as you navigate.
 - Photos are decoded for the current display size. Zooming in requests more detail for the visible region. The photo and thumbnail caches have soft budgets of 56 and 36 MiB. Active views and video resources can exceed these budgets.
 - The viewer waits for events when idle. Minimizing pauses playback.
-- Settings, favorite paths and up to eight recent paths stay on your PC. You can clear or disable history. [Privacy policy](PRIVACY.md).
+- Settings stay on your PC. OpenPhotos uses Windows Data Protection to encrypt favorites and up to eight recent file paths for your account. You can clear or disable history. [Privacy policy](PRIVACY.md).
 
 ## Build and contribute
 
