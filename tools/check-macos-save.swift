@@ -117,7 +117,7 @@ struct CheckSave {
             finished.signal()
         }
         PhotoExport.cancelExport()
-        wait(finished)
+        try wait(finished, timeout: 30, label: "cancelled clip export")
         guard cancelError != nil else { throw CheckError("cancelling a clip export reported success") }
         guard try Data(contentsOf: cancelled) == cancelledBytes else { throw CheckError("previous destination changed after a cancelled clip") }
         try assertUnchanged(longClip, longBefore, "original video changed after a cancelled export")
@@ -155,20 +155,14 @@ struct CheckSave {
             result = error
             finished.signal()
         }
-        wait(finished)
+        try wait(finished, timeout: 30, label: "clip export")
         if let result { throw result }
     }
 
-    static func waitUntilReady(_ input: AVAssetWriterInput) throws {
-        let deadline = Date().addingTimeInterval(8)
-        while !input.isReadyForMoreMediaData {
-            if Date() > deadline { throw CheckError("test clip writer stalled") }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
-        }
-    }
-
-    static func wait(_ finished: DispatchSemaphore) {
+    static func wait(_ finished: DispatchSemaphore, timeout: TimeInterval = 30, label: String = "export") throws {
+        let deadline = Date().addingTimeInterval(timeout)
         while finished.wait(timeout: .now() + 0.05) == .timedOut {
+            if Date() > deadline { throw CheckError("\(label) stalled") }
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
     }
@@ -218,21 +212,21 @@ struct CheckSave {
             }
             return
         }
-        try writeClipWithAssetWriter(to: url, seconds: seconds, withAudio: withAudio)
+        try writeClipWithAssetWriter(to: url, seconds: seconds, withAudio: withAudio, width: width, height: height)
     }
 
-    static func writeClipWithAssetWriter(to url: URL, seconds: Double, withAudio: Bool) throws {
+    static func writeClipWithAssetWriter(to url: URL, seconds: Double, withAudio: Bool, width: Int, height: Int) throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: 320,
-            AVVideoHeightKey: 240,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
         ])
         videoInput.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: 320,
-            kCVPixelBufferHeightKey as String: 240,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
         ])
         writer.add(videoInput)
         var audioInput: AVAssetWriterInput?
@@ -252,37 +246,87 @@ struct CheckSave {
         }
         writer.startSession(atSourceTime: .zero)
         let fps: Int32 = 24
-        let frames = Int(seconds * Double(fps))
-        let samplesPerFrame = 44100 / Int(fps)
-        var written = 0
-        for frame in 0..<frames {
-            try waitUntilReady(videoInput)
-            var buffer: CVPixelBuffer?
-            if let pool = adaptor.pixelBufferPool {
-                CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)
-            } else {
-                CVPixelBufferCreate(kCFAllocatorDefault, 320, 240, kCVPixelFormatType_32BGRA, nil, &buffer)
-            }
-            guard let buffer else { throw CheckError("couldn't allocate a test frame") }
-            CVPixelBufferLockBaseAddress(buffer, [])
-            if let base = CVPixelBufferGetBaseAddress(buffer) {
-                memset(base, Int32(40 + frame % 80), CVPixelBufferGetDataSize(buffer))
-            }
-            CVPixelBufferUnlockBaseAddress(buffer, [])
-            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: fps))
-            if let audioInput {
-                try waitUntilReady(audioInput)
-                let count = frame == frames - 1 ? max(samplesPerFrame, Int(seconds * 44100) - written) : samplesPerFrame
-                guard let sample = try makeAudio(sampleCount: count, startSample: written) else { throw CheckError("couldn't make test audio") }
-                audioInput.append(sample)
-                written += count
+        let frames = max(1, Int(seconds * Double(fps)))
+        let videoDone = DispatchSemaphore(value: 0)
+        let audioDone = DispatchSemaphore(value: 0)
+        var frame = 0
+        var videoFinished = false
+        var writerError: String?
+        videoInput.requestMediaDataWhenReady(on: DispatchQueue(label: "openphotos.test.video")) {
+            while videoInput.isReadyForMoreMediaData {
+                if frame >= frames {
+                    if !videoFinished {
+                        videoFinished = true
+                        videoInput.markAsFinished()
+                        videoDone.signal()
+                    }
+                    return
+                }
+                var buffer: CVPixelBuffer?
+                if let pool = adaptor.pixelBufferPool {
+                    CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)
+                } else {
+                    CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
+                }
+                guard let buffer else {
+                    writerError = "couldn't allocate a test frame"
+                    videoInput.markAsFinished()
+                    videoDone.signal()
+                    return
+                }
+                CVPixelBufferLockBaseAddress(buffer, [])
+                if let base = CVPixelBufferGetBaseAddress(buffer) {
+                    memset(base, Int32(40 + frame % 80), CVPixelBufferGetDataSize(buffer))
+                }
+                CVPixelBufferUnlockBaseAddress(buffer, [])
+                if !adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: fps)) {
+                    writerError = writer.error?.localizedDescription ?? "couldn't append a test frame"
+                    videoInput.markAsFinished()
+                    videoDone.signal()
+                    return
+                }
+                frame += 1
             }
         }
-        videoInput.markAsFinished()
-        audioInput?.markAsFinished()
+        if let audioInput {
+            var written = 0
+            var audioFinished = false
+            let total = max(1, Int(seconds * 44100))
+            audioInput.requestMediaDataWhenReady(on: DispatchQueue(label: "openphotos.test.audio")) {
+                while audioInput.isReadyForMoreMediaData {
+                    if written >= total {
+                        if !audioFinished {
+                            audioFinished = true
+                            audioInput.markAsFinished()
+                            audioDone.signal()
+                        }
+                        return
+                    }
+                    let count = min(1024, total - written)
+                    guard let sample = try? makeAudio(sampleCount: count, startSample: written) else {
+                        writerError = "couldn't make test audio"
+                        audioInput.markAsFinished()
+                        audioDone.signal()
+                        return
+                    }
+                    if !audioInput.append(sample) {
+                        writerError = writer.error?.localizedDescription ?? "couldn't append test audio"
+                        audioInput.markAsFinished()
+                        audioDone.signal()
+                        return
+                    }
+                    written += count
+                }
+            }
+        } else {
+            audioDone.signal()
+        }
+        try wait(videoDone, timeout: 30, label: "video writer")
+        try wait(audioDone, timeout: 30, label: "audio writer")
+        if let writerError { throw CheckError(writerError) }
         let finished = DispatchSemaphore(value: 0)
         writer.finishWriting { finished.signal() }
-        wait(finished)
+        try wait(finished, timeout: 30, label: "clip writer finish")
         guard writer.status == .completed else { throw CheckError(writer.error?.localizedDescription ?? "test clip failed") }
     }
 
