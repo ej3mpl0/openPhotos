@@ -335,16 +335,21 @@ extension ViewerView {
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 160, height: 88)
-            var frames: [CGImage] = []
+            var frames: [CGImage?] = Array(repeating: nil, count: 14)
+            var last: CGImage?
             for i in 0..<14 {
                 let t = duration * (Double(i) + 0.5) / 14
                 if let image = try? generator.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: nil) {
-                    frames.append(image)
+                    frames[i] = image
+                    last = image
+                } else {
+                    frames[i] = last
                 }
             }
+            let ready = frames.compactMap { $0 }
             DispatchQueue.main.async {
                 guard let self, self.current?.url == url, self.trimming else { return }
-                self.trimFrames = frames
+                self.trimFrames = ready
                 self.needsDisplay = true
             }
         }

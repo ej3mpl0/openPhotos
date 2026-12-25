@@ -11,6 +11,26 @@ final class ViewerView: NSView {
         super.viewDidMoveToWindow()
         registerForDraggedTypes([.fileURL])
         favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+        observePressure()
+    }
+
+    private func observePressure() {
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.releaseSpareImages()
+        }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.releaseSpareImages()
+        }
+    }
+
+    func releaseSpareImages() {
+        let keep = current?.url
+        thumbs = thumbs.filter { $0.key == keep }
+        if ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.isLowPowerModeEnabled {
+            homeBraies = nil
+            homeMonument = nil
+        }
+        needsDisplay = true
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
