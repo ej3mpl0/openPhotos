@@ -26,44 +26,50 @@ enum PhotoExport {
         (NSColor(srgbRed: 0x12/255, green: 0x14/255, blue: 0x17/255, alpha: 1), "Black"),
     ]
 
+    static var testFailAfterTemporary = false
+    private static var activeExport: AVAssetExportSession?
+    private static var exportCancelled = false
+
     static func saveCopy(source: URL, turns: Int, crop: CGRect?, strokes: [Stroke], to destination: URL) throws {
-        let source = source.resolvingSymlinksInPath().standardizedFileURL
-        let destination = destination.resolvingSymlinksInPath().standardizedFileURL
-        guard source != destination else {
-            throw NSError(domain: "OpenPhotos", code: 1, userInfo: [NSLocalizedDescriptionKey: "Save a copy cannot replace the original."])
-        }
-        guard let image = Media.thumbnail(url: source, maxPixel: 20000) else {
-            throw NSError(domain: "OpenPhotos", code: 2, userInfo: [NSLocalizedDescriptionKey: "Couldn't read the photo."])
+        try assertDistinctCopy(source: source, destination: destination)
+        guard let image = Media.thumbnail(url: source.resolvingSymlinksInPath(), maxPixel: 20000) else {
+            throw exportError(2, "Couldn't read the photo.")
         }
         let rotated = rotate(image, turns: turns)
         let drawn = draw(strokes, on: rotated)
         let cropped = cropImage(drawn, crop: crop)
-        let folder = destination.deletingLastPathComponent()
-        let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).partial")
-        try? FileManager.default.removeItem(at: temporary)
+        let scratch = try makeScratch(for: destination)
+        defer { scratch.cleanup() }
         let type = destination.pathExtension.lowercased() == "png" ? UTType.png.identifier : UTType.jpeg.identifier
-        guard let dest = CGImageDestinationCreateWithURL(temporary as CFURL, type as CFString, 1, nil) else {
-            throw NSError(domain: "OpenPhotos", code: 3, userInfo: [NSLocalizedDescriptionKey: "Couldn't create the copy."])
+        guard let dest = CGImageDestinationCreateWithURL(scratch.file as CFURL, type as CFString, 1, nil) else {
+            throw exportError(3, "Couldn't create the copy.")
         }
         let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.92]
         CGImageDestinationAddImage(dest, cropped, options as CFDictionary)
         if !CGImageDestinationFinalize(dest) {
-            try? FileManager.default.removeItem(at: temporary)
-            throw NSError(domain: "OpenPhotos", code: 4, userInfo: [NSLocalizedDescriptionKey: "Couldn't write the copy."])
+            throw exportError(4, "Couldn't write the copy.")
         }
-        do {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporary)
-            } else {
-                try FileManager.default.moveItem(at: temporary, to: destination)
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: temporary)
-            throw error
+        if testFailAfterTemporary {
+            throw exportError(6, "The copy could not be finished.")
         }
+        try publish(scratch.file, to: destination)
     }
 
     static func exportClip(source: URL, start: Double, end: Double, keepAudio: Bool, to destination: URL, completion: @escaping (Error?) -> Void) {
+        exportCancelled = false
+        do {
+            try assertDistinctCopy(source: source, destination: destination)
+        } catch {
+            completion(error)
+            return
+        }
+        let scratch: Scratch
+        do {
+            scratch = try makeScratch(for: destination)
+        } catch {
+            completion(error)
+            return
+        }
         let asset = AVURLAsset(url: source)
         let composition = AVMutableComposition()
         let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: end, preferredTimescale: 600))
@@ -78,16 +84,118 @@ enum PhotoExport {
                 try track?.insertTimeRange(range, of: audio, at: .zero)
             }
         } catch {
+            scratch.cleanup()
             completion(error)
             return
         }
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
-            completion(NSError(domain: "OpenPhotos", code: 5, userInfo: [NSLocalizedDescriptionKey: "Couldn't start the export."]))
+            scratch.cleanup()
+            completion(exportError(5, "Couldn't start the export."))
             return
         }
-        export.outputURL = destination
+        activeExport = export
+        export.outputURL = scratch.file
         export.outputFileType = .mp4
-        export.exportAsynchronously { completion(export.error) }
+        if exportCancelled {
+            export.cancelExport()
+        }
+        export.exportAsynchronously {
+            let cancelled = exportCancelled || export.status == .cancelled
+            let failure = export.error
+            activeExport = nil
+            if cancelled {
+                scratch.cleanup()
+                completion(exportError(7, "The clip export was cancelled."))
+                return
+            }
+            if let failure {
+                scratch.cleanup()
+                completion(failure)
+                return
+            }
+            if testFailAfterTemporary {
+                scratch.cleanup()
+                completion(exportError(6, "The copy could not be finished."))
+                return
+            }
+            do {
+                try publish(scratch.file, to: destination)
+                scratch.cleanup()
+                completion(nil)
+            } catch {
+                scratch.cleanup()
+                completion(error)
+            }
+        }
+    }
+
+    static func cancelExport() {
+        exportCancelled = true
+        activeExport?.cancelExport()
+    }
+
+    static func hasAudio(_ url: URL) -> Bool {
+        !AVURLAsset(url: url).tracks(withMediaType: .audio).isEmpty
+    }
+
+    static func audioTrackCount(_ url: URL) -> Int {
+        AVURLAsset(url: url).tracks(withMediaType: .audio).count
+    }
+
+    private struct Scratch {
+        let directory: URL
+        let file: URL
+        func cleanup() {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private static func makeScratch(for destination: URL) throws -> Scratch {
+        let directory = try FileManager.default.url(
+            for: .itemReplacementDirectory,
+            in: .userDomainMask,
+            appropriateFor: destination,
+            create: true
+        )
+        let ext = destination.pathExtension.isEmpty ? "tmp" : destination.pathExtension
+        let file = directory.appendingPathComponent("export-\(UUID().uuidString).\(ext)")
+        return Scratch(directory: directory, file: file)
+    }
+
+    private static func publish(_ temporary: URL, to destination: URL) throws {
+        let destination = destination.resolvingSymlinksInPath().standardizedFileURL
+        if FileManager.default.fileExists(atPath: destination.path) {
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporary)
+        } else {
+            try FileManager.default.moveItem(at: temporary, to: destination)
+        }
+    }
+
+    private static func assertDistinctCopy(source: URL, destination: URL) throws {
+        if sameFile(source, destination) {
+            throw exportError(1, "Save a copy cannot replace the original.")
+        }
+        let folder = destination.deletingLastPathComponent()
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw exportError(8, "Couldn't create the copy.")
+        }
+    }
+
+    static func sameFile(_ a: URL, _ b: URL) -> Bool {
+        let left = a.resolvingSymlinksInPath().standardizedFileURL
+        let right = b.resolvingSymlinksInPath().standardizedFileURL
+        if left.path == right.path { return true }
+        let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        guard FileManager.default.fileExists(atPath: left.path),
+              FileManager.default.fileExists(atPath: right.path),
+              let idA = try? left.resourceValues(forKeys: keys).fileResourceIdentifier,
+              let idB = try? right.resourceValues(forKeys: keys).fileResourceIdentifier else { return false }
+        return idA.isEqual(idB)
+    }
+
+    private static func exportError(_ code: Int, _ message: String) -> NSError {
+        NSError(domain: "OpenPhotos", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
     private static func rotate(_ image: CGImage, turns: Int) -> CGImage {

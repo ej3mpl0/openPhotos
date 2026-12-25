@@ -4,18 +4,23 @@ import AVFoundation
 extension ViewerView {
     func beginEdit() {
         guard mode == .view, current != nil else { return }
+        if editing || trimming { return }
         if current?.video == true {
             trimming = true
             editing = false
             let duration = player?.currentItem?.duration.seconds ?? 0
             trimStart = 0
             trimEnd = duration.isFinite ? duration : 0
+            hasAudio = current.map { PhotoExport.hasAudio($0.url) } ?? false
+            keepAudio = hasAudio
             player?.pause()
             playing = false
+            loadTrimFrames()
         } else {
             editing = true
             trimming = false
             cropping = false
+            cropSession = false
             strokes = []
             redoStrokes = []
             crop = CGRect(x: 0.08, y: 0.08, width: 0.84, height: 0.84)
@@ -27,7 +32,10 @@ extension ViewerView {
         editing = false
         trimming = false
         cropping = false
+        cropSession = false
+        trimFrames = []
         activeStroke = nil
+        if exporting { PhotoExport.cancelExport(); exporting = false }
         needsDisplay = true
     }
 
@@ -62,27 +70,28 @@ extension ViewerView {
 
     func drawEditorFooter(_ layout: OpLayout) {
         let y = CGFloat(layout.footer.y)
-        let tools: [(DrawTool, Icon)] = [(.pen, .edit), (.marker, .edit), (.arrow, .next), (.box, .crop), (.oval, .compare), (.eraser, .delete)]
-        for (i, item) in tools.enumerated() {
-            iconButton(CGRect(x: 16 + CGFloat(i) * 40, y: y + 14, width: 34, height: 34), item.1, selected: tool == item.0 && !cropping)
-        }
-        for (i, entry) in PhotoExport.palette.enumerated() {
-            let rect = CGRect(x: 270 + CGFloat(i) * 22, y: y + 22, width: 16, height: 16)
-            entry.0.setFill()
-            NSBezierPath(ovalIn: rect).fill()
-            if i == swatch {
-                Palette.accent.setStroke()
-                NSBezierPath(ovalIn: rect.insetBy(dx: -3, dy: -3)).stroke()
-            }
-        }
-        iconButton(CGRect(x: bounds.width - 220, y: y + 14, width: 34, height: 34), .crop, selected: cropping)
-        drawText(cropping ? "Crop" : "Draw", in: CGRect(x: bounds.width - 180, y: y + 14, width: 70, height: 34), size: 13, weight: .medium, color: Palette.soft)
         if cropping {
             let labels = ["Free", "1:1", "4:3", "3:2", "16:9"]
             for (i, label) in labels.enumerated() {
                 drawText(label, in: CGRect(x: 16 + CGFloat(i) * 52, y: y + 14, width: 48, height: 34), size: 12, weight: .medium, color: cropRatioLabel == label ? Palette.accent : Palette.soft, align: .center)
             }
+        } else {
+            let tools: [(DrawTool, Icon)] = [(.pen, .edit), (.marker, .edit), (.arrow, .next), (.box, .crop), (.oval, .compare), (.eraser, .delete)]
+            for (i, item) in tools.enumerated() {
+                iconButton(CGRect(x: 16 + CGFloat(i) * 40, y: y + 14, width: 34, height: 34), item.1, selected: tool == item.0)
+            }
+            for (i, entry) in PhotoExport.palette.enumerated() {
+                let rect = CGRect(x: 270 + CGFloat(i) * 22, y: y + 22, width: 16, height: 16)
+                entry.0.setFill()
+                NSBezierPath(ovalIn: rect).fill()
+                if i == swatch {
+                    Palette.accent.setStroke()
+                    NSBezierPath(ovalIn: rect.insetBy(dx: -3, dy: -3)).stroke()
+                }
+            }
         }
+        iconButton(CGRect(x: bounds.width - 220, y: y + 14, width: 34, height: 34), .crop, selected: cropping)
+        drawText(cropping ? "Crop" : "Draw", in: CGRect(x: bounds.width - 180, y: y + 14, width: 70, height: 34), size: 13, weight: .medium, color: Palette.soft)
     }
 
     var cropRatioLabel: String {
@@ -99,13 +108,43 @@ extension ViewerView {
         let track = CGRect(x: 36, y: CGFloat(layout.footer.y) + 13, width: bounds.width - 72, height: 44)
         Palette.raised.setFill()
         NSBezierPath(roundedRect: track, xRadius: 6, yRadius: 6).fill()
-        let duration = max(trimEnd, 0.001)
-        let x0 = track.minX + track.width * CGFloat(trimStart / max(player?.currentItem?.duration.seconds ?? duration, 0.001))
-        let x1 = track.minX + track.width * CGFloat(trimEnd / max(player?.currentItem?.duration.seconds ?? duration, 0.001))
+        let samples = 14
+        let cell = track.width / CGFloat(samples)
+        for i in 0..<samples {
+            let slice = CGRect(x: track.minX + CGFloat(i) * cell, y: track.minY, width: cell, height: track.height)
+            if trimFrames.indices.contains(i) { drawCG(trimFrames[i], in: slice) }
+        }
+        let duration = max(player?.currentItem?.duration.seconds ?? trimEnd, 0.001)
+        let x0 = track.minX + track.width * CGFloat(trimStart / duration)
+        let x1 = track.minX + track.width * CGFloat(trimEnd / duration)
+        NSColor(srgbRed: 0x0a/255, green: 0x0d/255, blue: 0x11/255, alpha: 0.81).setFill()
+        CGRect(x: track.minX, y: track.minY, width: max(0, x0 - track.minX), height: track.height).fill()
+        CGRect(x: x1, y: track.minY, width: max(0, track.maxX - x1), height: track.height).fill()
         Palette.accent.setFill()
-        CGRect(x: x0, y: track.minY, width: max(2, x1 - x0), height: track.height).fill()
+        CGRect(x: x0, y: track.minY, width: max(2, x1 - x0), height: 2).fill()
+        CGRect(x: x0, y: track.maxY - 2, width: max(2, x1 - x0), height: 2).fill()
+        Palette.accent.setFill()
+        NSBezierPath(roundedRect: CGRect(x: x0 - 9, y: track.minY, width: 18, height: track.height), xRadius: 5, yRadius: 5).fill()
+        NSBezierPath(roundedRect: CGRect(x: x1 - 9, y: track.minY, width: 18, height: track.height), xRadius: 5, yRadius: 5).fill()
         drawText(String(format: "%.1f s – %.1f s", trimStart, trimEnd), in: CGRect(x: 36, y: track.maxY + 8, width: 220, height: 24), size: 13, weight: .medium, color: Palette.soft)
-        drawText("Keep audio", in: CGRect(x: bounds.width - 160, y: track.maxY + 8, width: 120, height: 24), size: 13, weight: .medium, color: Palette.accent)
+        if hasAudio {
+            let box = keepAudioRect()
+            if keepAudio {
+                Palette.accent.setFill()
+                NSBezierPath(roundedRect: CGRect(x: box.minX, y: box.midY - 7, width: 14, height: 14), xRadius: 3, yRadius: 3).fill()
+                Icons.draw(.check, at: CGPoint(x: box.minX + 7, y: box.midY), size: 13, color: Palette.onAccent)
+            } else {
+                Palette.soft.setStroke()
+                let outline = NSBezierPath(roundedRect: CGRect(x: box.minX, y: box.midY - 7, width: 14, height: 14), xRadius: 3, yRadius: 3)
+                outline.lineWidth = 1.4
+                outline.stroke()
+            }
+            drawText(bounds.width < 780 ? "Audio" : "Keep audio", in: CGRect(x: box.minX + 22, y: box.minY, width: box.width - 24, height: box.height), size: 13, weight: .medium, color: Palette.soft)
+        }
+    }
+
+    func keepAudioRect() -> CGRect {
+        CGRect(x: 142, y: bounds.height - 118 + 62, width: bounds.width < 780 ? 90 : 122, height: 34)
     }
 
     func drawHelp() {
@@ -117,7 +156,7 @@ extension ViewerView {
             "← → browse    G gallery    T filmstrip",
             "F fit    1 actual size    R rotate",
             "C compare    ⌘E edit or trim    A favorite",
-            "Space play    ⌘← ⌘→ seek 5 s    F5 slideshow",
+            "Space play    ⌘← ⌘→ seek 5 s    V speed    ⇧V 1×",
             "Esc closes this help",
         ]
         for (i, line) in lines.enumerated() {
@@ -147,7 +186,7 @@ extension ViewerView {
     func handleEditorClick(_ p: CGPoint) -> Bool {
         if editing || trimming {
             if CGRect(x: 14, y: 9, width: 77, height: 34).contains(p) { cancelEdit(); return true }
-            if CGRect(x: bounds.width - 250, y: 9, width: 120, height: 34).contains(p) { saveEdit(); return true }
+            if saveCopyRect().contains(p) { saveEdit(); return true }
         }
         if mode == .view && !editing && !trimming && CGRect(x: 109, y: 10, width: 82, height: 32).contains(p) {
             beginEdit()
@@ -156,19 +195,26 @@ extension ViewerView {
         guard editing else { return trimming && handleTrimClick(p) }
         let footerY = bounds.height - (cropping || bounds.width >= 1020 ? 62 : 103)
         if p.y >= footerY {
-            let tools: [DrawTool] = [.pen, .marker, .arrow, .box, .oval, .eraser]
-            for (i, item) in tools.enumerated() where CGRect(x: 16 + CGFloat(i) * 40, y: footerY + 14, width: 34, height: 34).contains(p) {
-                tool = item
-                cropping = false
+            if !cropping {
+                let tools: [DrawTool] = [.pen, .marker, .arrow, .box, .oval, .eraser]
+                for (i, item) in tools.enumerated() where CGRect(x: 16 + CGFloat(i) * 40, y: footerY + 14, width: 34, height: 34).contains(p) {
+                    tool = item
+                    cropping = false
+                    needsDisplay = true
+                    return true
+                }
+                for i in 0..<PhotoExport.palette.count where CGRect(x: 266 + CGFloat(i) * 22, y: footerY + 18, width: 24, height: 24).contains(p) {
+                    swatch = i
+                    needsDisplay = true
+                    return true
+                }
+            }
+            if p.x > bounds.width - 230 {
+                cropping.toggle()
+                if cropping { cropSession = true }
                 needsDisplay = true
                 return true
             }
-            for i in 0..<PhotoExport.palette.count where CGRect(x: 266 + CGFloat(i) * 22, y: footerY + 18, width: 24, height: 24).contains(p) {
-                swatch = i
-                needsDisplay = true
-                return true
-            }
-            if p.x > bounds.width - 230 { cropping.toggle(); needsDisplay = true; return true }
             if cropping {
                 let labels: [CGFloat?] = [nil, 1, 4.0 / 3.0, 3.0 / 2.0, 16.0 / 9.0]
                 for (i, ratio) in labels.enumerated() where CGRect(x: 16 + CGFloat(i) * 52, y: footerY + 14, width: 48, height: 34).contains(p) {
@@ -191,7 +237,11 @@ extension ViewerView {
             let t = Double((p.x - track.minX) / track.width) * duration
             if abs(t - trimStart) < abs(t - trimEnd) { trimStart = min(t, trimEnd - 0.1) }
             else { trimEnd = max(t, trimStart + 0.1) }
-            player?.seek(to: CMTime(seconds: t, preferredTimescale: 600))
+            player?.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            needsDisplay = true
+        }
+        if hasAudio, keepAudioRect().contains(p) {
+            keepAudio.toggle()
             needsDisplay = true
         }
         return true
@@ -229,20 +279,51 @@ extension ViewerView {
             guard let self, response == .OK, let dest = panel.url else { return }
             do {
                 if self.trimming {
-                    PhotoExport.exportClip(source: source, start: self.trimStart, end: self.trimEnd, keepAudio: true, to: dest) { error in
+                    self.exporting = true
+                    PhotoExport.exportClip(source: source, start: self.trimStart, end: self.trimEnd, keepAudio: self.keepAudio, to: dest) { error in
                         DispatchQueue.main.async {
-                            self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
-                            if error == nil { self.cancelEdit() }
+                            self.exporting = false
+                            if let error, (error as NSError).code == 7 {
+                                self.toast = "Export cancelled"
+                            } else {
+                                self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
+                                if error == nil { self.cancelEdit() }
+                            }
                             self.needsDisplay = true
                         }
                     }
                 } else {
-                    try PhotoExport.saveCopy(source: source, turns: Int(self.view.turns), crop: self.cropping ? self.crop : nil, strokes: self.strokes, to: dest)
+                    try PhotoExport.saveCopy(source: source, turns: Int(self.view.turns), crop: self.cropSession ? self.crop : nil, strokes: self.strokes, to: dest)
                     self.toast = "Saved a copy"
                     self.cancelEdit()
                 }
             } catch {
                 self.toast = error.localizedDescription
+                self.needsDisplay = true
+            }
+        }
+    }
+
+    func loadTrimFrames() {
+        trimFrames = []
+        guard let url = current?.url else { return }
+        let duration = player?.currentItem?.duration.seconds ?? trimEnd
+        guard duration.isFinite, duration > 0 else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let asset = AVURLAsset(url: url)
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 160, height: 88)
+            var frames: [CGImage] = []
+            for i in 0..<14 {
+                let t = duration * (Double(i) + 0.5) / 14
+                if let image = try? generator.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: nil) {
+                    frames.append(image)
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self, self.current?.url == url, self.trimming else { return }
+                self.trimFrames = frames
                 self.needsDisplay = true
             }
         }

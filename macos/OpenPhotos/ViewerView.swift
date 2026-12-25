@@ -50,19 +50,29 @@ final class ViewerView: NSView {
     var activeStroke: Stroke?
     var crop = CGRect(x: 0.08, y: 0.08, width: 0.84, height: 0.84)
     var cropRatio: CGFloat?
+    var cropSession = false
     var compareItem: MediaItem?
     var compareImage: CGImage?
     var trimStart = 0.0
     var trimEnd = 0.0
+    var keepAudio = true
+    var hasAudio = false
     var help = false
     var slideTimer: Timer?
     var benchWritten = false
     var toast: String?
+    var speed: Float = 1
+    var looping = false
+    var speedMenu = false
+    var exporting = false
+    var trimFrames: [CGImage] = []
+    let rates: [UInt16] = [50, 75, 100, 125, 150, 175, 200]
 
     private var dragStart: CGPoint?
     private var dragMoved = false
-    private var clickCount = 0
-    private var clickAt = Date.distantPast
+    private var seeking = false
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
 
     var current: MediaItem? { items.indices.contains(index) ? items[index] : nil }
 
@@ -110,10 +120,15 @@ final class ViewerView: NSView {
         view = op_view_fit(view)
         view.turns = 0
         player?.pause()
+        if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
         playerLayer?.removeFromSuperlayer()
         player = nil
         playerLayer = nil
         playing = false
+        speedMenu = false
         guard let item = current else { needsDisplay = true; return }
         let scale = window?.backingScaleFactor ?? 2
         let maxPixel = Int(max(bounds.width, bounds.height) * scale)
@@ -156,8 +171,24 @@ final class ViewerView: NSView {
         self.layer?.addSublayer(layer)
         self.player = player
         self.playerLayer = layer
+        player.defaultRate = speed
         player.play()
+        player.rate = speed
         playing = true
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            self?.needsDisplay = true
+        }
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            if self.looping {
+                self.player?.seek(to: .zero)
+                self.player?.rate = self.speed
+                self.playing = true
+            } else {
+                self.playing = false
+            }
+            self.needsDisplay = true
+        }
         placeVideo()
     }
 
@@ -205,6 +236,7 @@ final class ViewerView: NSView {
         }
         drawTop(layout)
         if help { drawHelp() }
+        if speedMenu { drawSpeedMenu() }
         if let toast { drawText(toast, in: CGRect(x: bounds.midX - 160, y: bounds.height - 96, width: 320, height: 28), size: 13, weight: .medium, color: Palette.ink, align: .center) }
         placeVideo()
         noteBenchFrame()
@@ -410,7 +442,44 @@ final class ViewerView: NSView {
         NSBezierPath(ovalIn: play).fill()
         Icons.draw(playing ? .pause : .play, at: CGPoint(x: play.midX, y: play.midY), size: 22, color: Palette.onAccent)
         iconButton(CGRect(x: cx + 35, y: cy - 20, width: 40, height: 40), .skipAhead)
-        iconButton(CGRect(x: r.width - 49, y: cy - 17, width: 34, height: 34), .full)
+        let fullX = r.width - 49
+        iconButton(CGRect(x: fullX, y: cy - 17, width: 34, height: 34), .full)
+        let speedRect = CGRect(x: fullX - 87, y: cy - 16, width: 74, height: 32)
+        let accent = abs(speed - 1) > 0.01 || speedMenu
+        (speedRect.contains(hover ?? .zero) ? Palette.hover : (accent ? Palette.selected : Palette.raised)).setFill()
+        NSBezierPath(roundedRect: speedRect, xRadius: 7, yRadius: 7).fill()
+        let ink = accent ? Palette.accent : Palette.ink
+        drawText(rateLabel(UInt16((speed * 100).rounded())), in: CGRect(x: speedRect.minX + 2, y: speedRect.minY, width: 52, height: speedRect.height), size: 13.5, weight: .medium, color: ink, align: .center)
+        Icons.draw(.down, at: CGPoint(x: speedRect.maxX - 14, y: cy), size: 13, color: ink)
+        iconButton(CGRect(x: speedRect.minX - 47, y: cy - 17, width: 34, height: 34), .loop, selected: looping)
+    }
+
+    func rateLabel(_ percent: UInt16) -> String {
+        String(format: "%g×", Double(percent) / 100)
+    }
+
+    func drawSpeedMenu() {
+        let row: CGFloat = 33
+        let h = row * CGFloat(rates.count) + 51
+        let menu = CGRect(x: bounds.width - 254, y: max(8, bounds.height - 74 - h - 4), width: 196, height: h)
+        Palette.panel.setFill()
+        NSBezierPath(roundedRect: menu, xRadius: 10, yRadius: 10).fill()
+        drawText("Playback speed", in: CGRect(x: menu.minX + 16, y: menu.minY + 6, width: menu.width - 24, height: 32), size: 13.5, weight: .medium, color: Palette.ink)
+        let current = UInt16((speed * 100).rounded())
+        for (i, rate) in rates.enumerated() {
+            let b = CGRect(x: menu.minX + 7, y: menu.minY + 43 + CGFloat(i) * row, width: menu.width - 14, height: row - 1)
+            let selected = current == rate
+            if b.contains(hover ?? .zero) || selected {
+                (b.contains(hover ?? .zero) ? Palette.hover : Palette.selected).setFill()
+                NSBezierPath(roundedRect: b, xRadius: 6, yRadius: 6).fill()
+            }
+            if selected { Icons.draw(.check, at: CGPoint(x: b.minX + 17, y: b.midY), size: 16, color: Palette.accent) }
+            let color = selected ? Palette.accent : Palette.ink
+            drawText(rateLabel(rate), in: CGRect(x: b.minX + 35, y: b.minY, width: 58, height: b.height), size: 13.5, weight: .medium, color: color)
+            if rate == 100 {
+                drawText("Normal", in: CGRect(x: b.minX + 92, y: b.minY, width: b.width - 104, height: b.height), size: 13, weight: .regular, color: color, align: .right)
+            }
+        }
     }
 
     private func drawGrid(_ layout: OpLayout) {
@@ -472,9 +541,10 @@ final class ViewerView: NSView {
                 Palette.raised.setFill()
                 NSBezierPath(roundedRect: CGRect(x: 14, y: 9, width: 77, height: 34), xRadius: 8, yRadius: 8).fill()
                 drawText("Cancel", in: CGRect(x: 14, y: 9, width: 77, height: 34), size: 13.5, weight: .medium, color: Palette.ink, align: .center)
+                let save = saveCopyRect()
                 Palette.accent.setFill()
-                NSBezierPath(roundedRect: CGRect(x: bounds.width - 250, y: 9, width: 120, height: 34), xRadius: 8, yRadius: 8).fill()
-                drawText("Save a copy", in: CGRect(x: bounds.width - 250, y: 9, width: 120, height: 34), size: 13.5, weight: .medium, color: Palette.onAccent, align: .center)
+                NSBezierPath(roundedRect: save, xRadius: 8, yRadius: 8).fill()
+                drawText("Save a copy", in: save, size: 13.5, weight: .medium, color: Palette.onAccent, align: .center)
             }
         }
         var x = bounds.width
@@ -490,12 +560,20 @@ final class ViewerView: NSView {
         x -= 8
         if mode == .home {
             iconButton(CGRect(x: x - 42, y: cy - 17, width: 34, height: 34), .keyboard)
-        } else if mode == .view {
+        } else if mode == .view && !editing && !trimming {
             iconButton(CGRect(x: x - 42, y: cy - 17, width: 34, height: 34), .more)
             iconButton(CGRect(x: x - 80, y: cy - 17, width: 34, height: 34), .info, selected: info)
             let starred = current.map { favorites.contains($0.url.path) } ?? false
-            iconButton(CGRect(x: x - 118, y: cy - 17, width: 34, height: 34), starred ? .heartFull : .heart, selected: starred)
+            heartButton(CGRect(x: x - 118, y: cy - 17, width: 34, height: 34), filled: starred)
         }
+    }
+
+    func saveCopyRect() -> CGRect {
+        CGRect(x: bounds.width - 143 - 120, y: 9, width: 120, height: 34)
+    }
+
+    func headerButtonRect(offset: CGFloat) -> CGRect {
+        CGRect(x: bounds.width - 135 - 8 - offset, y: 9, width: 34, height: 34)
     }
 
     func iconButton(_ rect: CGRect, _ icon: Icon, selected: Bool = false) {
@@ -506,6 +584,12 @@ final class ViewerView: NSView {
         }
         let color = selected ? Palette.accent : (hot ? Palette.ink : Palette.soft)
         Icons.draw(icon, at: CGPoint(x: rect.midX, y: rect.midY), size: 19, color: color)
+    }
+
+    func heartButton(_ rect: CGRect, filled: Bool) {
+        let hot = rect.contains(hover ?? CGPoint(x: -1, y: -1))
+        let color = filled ? Palette.accent : (hot ? Palette.ink : Palette.soft)
+        Icons.draw(filled ? .heartFull : .heart, at: CGPoint(x: rect.midX, y: rect.midY), size: hot ? 21 : 19, color: color)
     }
 
     private func drawLabelButton(_ rect: CGRect, title: String, icon: Icon, primary: Bool) {
@@ -556,6 +640,7 @@ final class ViewerView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         dragStart = p
         dragMoved = false
+        if speedMenu, handleSpeedClick(p) { return }
         if handleEditorClick(p) { return }
         if editing && !cropping { beginStroke(at: p); return }
         if handleClick(p, count: event.clickCount) { return }
@@ -563,6 +648,7 @@ final class ViewerView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        if seeking { seek(to: p); return }
         if editing && !cropping { continueStroke(at: p); return }
         guard mode == .view, let start = dragStart else { return }
         let dx = p.x - start.x
@@ -575,6 +661,10 @@ final class ViewerView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if seeking {
+            seek(to: convert(event.locationInWindow, from: nil))
+            seeking = false
+        }
         if activeStroke != nil { endStroke() }
         dragStart = nil
     }
@@ -605,10 +695,11 @@ final class ViewerView: NSView {
             if p.x > w - 45 { window?.close(); return true }
             if p.x > w - 90 { window?.zoom(nil); return true }
             if p.x > w - 135 { window?.miniaturize(nil); return true }
+            if editing || trimming { return false }
             if mode != .home && p.x < 50 { mode = .home; player?.pause(); needsDisplay = true; return true }
             if mode != .home && p.x < 90 { onOpenFile?(); return true }
-            if mode == .view && p.x > w - 180 && p.x < w - 140 { info.toggle(); needsDisplay = true; return true }
-            if mode == .view && p.x > w - 220 && p.x < w - 180, let path = current?.url.path {
+            if mode == .view && headerButtonRect(offset: 80).contains(p) { info.toggle(); needsDisplay = true; return true }
+            if mode == .view && headerButtonRect(offset: 118).contains(p), let path = current?.url.path {
                 rememberFavorite(path)
                 return true
             }
@@ -636,15 +727,12 @@ final class ViewerView: NSView {
             let layout = layoutState()
             let footer = CGRect(layout.footer)
             if footer.contains(p) {
+                if current?.video == true {
+                    return handleVideoFooter(p, footer)
+                }
                 if p.x < 48 { mode = .grid; needsDisplay = true; return true }
                 if items.count > 1 && p.x < 90 { strip.toggle(); needsDisplay = true; return true }
-                if current?.video == true {
-                    if CGRect(x: footer.midX - 20, y: footer.minY + 25, width: 40, height: 40).contains(p) {
-                        togglePlay(); return true
-                    }
-                    if p.x > footer.width - 66 { window?.toggleFullScreen(nil); return true }
-                    if p.x < 50 { player?.isMuted.toggle(); needsDisplay = true; return true }
-                } else if imageSize.width > 0 {
+                if imageSize.width > 0 {
                     let compact = footer.width < 780
                     let labeled = footer.width >= 900
                     let controls: CGFloat = compact ? 232 : (labeled ? 370 : 318)
@@ -691,8 +779,76 @@ final class ViewerView: NSView {
 
     func togglePlay() {
         guard let player else { return }
-        if playing { player.pause() } else { player.play() }
+        if playing { player.pause() } else { player.play(); player.rate = speed }
         playing.toggle()
+        needsDisplay = true
+    }
+
+    func handleVideoFooter(_ p: CGPoint, _ footer: CGRect) -> Bool {
+        let cy = footer.minY + 45
+        let seekBar = CGRect(x: 22, y: footer.minY + 2, width: footer.width - 44, height: 20)
+        if seekBar.contains(p) {
+            seeking = true
+            seek(to: p)
+            return true
+        }
+        if CGRect(x: 13, y: cy - 17, width: 34, height: 34).contains(p) {
+            player?.isMuted.toggle()
+            needsDisplay = true
+            return true
+        }
+        if CGRect(x: footer.midX - 75, y: cy - 20, width: 40, height: 40).contains(p) { seek(-10); return true }
+        if CGRect(x: footer.midX - 20, y: cy - 20, width: 40, height: 40).contains(p) { togglePlay(); return true }
+        if CGRect(x: footer.midX + 35, y: cy - 20, width: 40, height: 40).contains(p) { seek(10); return true }
+        let fullX = footer.width - 49
+        if CGRect(x: fullX, y: cy - 17, width: 34, height: 34).contains(p) {
+            window?.toggleFullScreen(nil)
+            return true
+        }
+        let speedRect = CGRect(x: fullX - 87, y: cy - 16, width: 74, height: 32)
+        if speedRect.contains(p) {
+            speedMenu.toggle()
+            needsDisplay = true
+            return true
+        }
+        if CGRect(x: speedRect.minX - 47, y: cy - 17, width: 34, height: 34).contains(p) {
+            looping.toggle()
+            needsDisplay = true
+            return true
+        }
+        return true
+    }
+
+    func handleSpeedClick(_ p: CGPoint) -> Bool {
+        let row: CGFloat = 33
+        let h = row * CGFloat(rates.count) + 51
+        let menu = CGRect(x: bounds.width - 254, y: max(8, bounds.height - 74 - h - 4), width: 196, height: h)
+        if menu.contains(p) {
+            for (i, rate) in rates.enumerated() {
+                let b = CGRect(x: menu.minX + 7, y: menu.minY + 43 + CGFloat(i) * row, width: menu.width - 14, height: row - 1)
+                if b.contains(p) { applySpeed(Float(rate) / 100) }
+            }
+            return true
+        }
+        speedMenu = false
+        needsDisplay = true
+        return false
+    }
+
+    func applySpeed(_ rate: Float) {
+        speed = rate
+        player?.defaultRate = rate
+        if playing { player?.rate = rate }
+        speedMenu = false
+        needsDisplay = true
+    }
+
+    func seek(to point: CGPoint) {
+        guard let player, let duration = player.currentItem?.duration.seconds, duration > 0 else { return }
+        let layout = layoutState()
+        let width = max(CGFloat(layout.footer.w) - 44, 1)
+        let fraction = min(max((point.x - 22) / width, 0), 1)
+        player.seek(to: CMTime(seconds: Double(fraction) * duration, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         needsDisplay = true
     }
 
@@ -702,12 +858,19 @@ final class ViewerView: NSView {
         switch chars {
         case "\u{1b}":
             if help { help = false; needsDisplay = true }
+            else if speedMenu { speedMenu = false; needsDisplay = true }
+            else if exporting { PhotoExport.cancelExport(); exporting = false; toast = "Export cancelled"; needsDisplay = true }
             else if editing || trimming { cancelEdit() }
             else if mode != .home { mode = mode == .view ? .grid : .home; needsDisplay = true }
         case "c", "C":
             toggleCompare()
         case "x", "X":
-            if mode == .view { beginEdit(); cropping = true; needsDisplay = true }
+            if mode == .view {
+                if !editing { beginEdit() }
+                cropping = true
+                cropSession = true
+                needsDisplay = true
+            }
         case "g", "G":
             if !items.isEmpty { mode = mode == .grid ? .view : .grid; needsDisplay = true }
         case "f", "F":
@@ -725,7 +888,24 @@ final class ViewerView: NSView {
         case "t", "T":
             strip.toggle(); needsDisplay = true
         case "i", "I":
-            info.toggle(); needsDisplay = true
+            if trimming { trimStart = player?.currentTime().seconds ?? trimStart; needsDisplay = true }
+            else { info.toggle(); needsDisplay = true }
+        case "o", "O":
+            if trimming { trimEnd = player?.currentTime().seconds ?? trimEnd; needsDisplay = true }
+        case "0":
+            if trimming {
+                trimStart = 0
+                trimEnd = player?.currentItem?.duration.seconds ?? trimEnd
+                needsDisplay = true
+            }
+        case "v":
+            if current?.video == true { speedMenu.toggle(); needsDisplay = true }
+        case "V":
+            if current?.video == true { applySpeed(1) }
+        case "l", "L":
+            if current?.video == true { looping.toggle(); needsDisplay = true }
+        case "m", "M":
+            if current?.video == true { player?.isMuted.toggle(); needsDisplay = true }
         case "a", "A":
             if let path = current?.url.path {
                 rememberFavorite(path)
@@ -737,7 +917,8 @@ final class ViewerView: NSView {
         case String(UnicodeScalar(NSRightArrowFunctionKey)!):
             if cmd, current?.video == true { seek(5) } else { step(1) }
         default:
-            if cmd && chars == "o" { event.modifierFlags.contains(.shift) ? onOpenFolder?() : onOpenFile?() }
+            if cmd && chars == "s", editing || trimming { saveEdit() }
+            else if cmd && chars == "o" { event.modifierFlags.contains(.shift) ? onOpenFolder?() : onOpenFile?() }
             else if cmd && chars == "e" { beginEdit() }
             else if cmd && chars == "z" {
                 if event.modifierFlags.contains(.shift) {
@@ -753,8 +934,11 @@ final class ViewerView: NSView {
 
     private func seek(_ delta: Double) {
         guard let player else { return }
+        let duration = player.currentItem?.duration.seconds ?? 0
         let t = player.currentTime().seconds + delta
-        player.seek(to: CMTime(seconds: max(0, t), preferredTimescale: 600))
+        let limit = duration.isFinite ? duration : t
+        player.seek(to: CMTime(seconds: min(max(0, t), max(limit, 0)), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        needsDisplay = true
     }
 }
 

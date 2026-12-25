@@ -4,7 +4,7 @@ enum Icon {
     case home, photo, folder, paste, gallery, film, heart, heartFull, more, info
     case close, minimize, maximize, restore, prev, next, plus, minus, fit, full
     case rotate, play, pause, speaker, muted, delete, edit, crop, compare
-    case skipBack, skipAhead, keyboard, slide
+    case skipBack, skipAhead, keyboard, slide, loop, down, check
 }
 
 enum Icons {
@@ -173,6 +173,15 @@ enum Icons {
             box(2, 4, 20, 14, 2)
             fill([(10, 7), (16, 11), (10, 15)])
             line(8, 21, 16, 21)
+        case .loop:
+            poly([(3, 11), (3, 8), (5, 6), (20, 6), (16.7, 2.7)])
+            poly([(21, 13), (21, 16), (19, 18), (4, 18), (7.3, 21.3)])
+            line(20, 6, 16.7, 9.3)
+            line(4, 18, 7.3, 14.7)
+        case .down:
+            poly([(5, 9), (12, 16), (19, 9)])
+        case .check:
+            poly([(3.7, 12.6), (9.2, 18), (20.3, 6.5)])
         }
     }
 }
