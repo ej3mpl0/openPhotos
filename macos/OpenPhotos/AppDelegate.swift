@@ -3,6 +3,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var viewer: ViewerView!
+    var pendingURL: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -33,11 +34,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if let path = args.first {
             viewer.open(url: URL(fileURLWithPath: path))
+        } else if let pendingURL {
+            viewer.open(url: pendingURL)
+            self.pendingURL = nil
         }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let url = urls.first { viewer.open(url: url) }
+        guard let url = urls.first else { return }
+        if viewer != nil {
+            viewer.open(url: url)
+        } else {
+            pendingURL = url
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
