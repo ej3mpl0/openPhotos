@@ -95,7 +95,7 @@ jobs:
       matrix:
         include:
           - platform: Apple Silicon
-            runner: macos-15
+            runner: macos-26
             arch: arm64
           - platform: Intel
             runner: macos-15-intel
@@ -132,3 +132,23 @@ jobs:
                              env=env, timeout=45, check=True)
               if not (float(marker.read_text()) > 0):
                   raise SystemExit("OpenPhotos did not report drawing an image")
+      - name: Verify that an Apple Silicon build preserves the Intel app
+        if: matrix.arch == 'x86_64'
+        shell: bash
+        run: |
+          intel="dist/macos/x86_64/OpenPhotos.app"
+          arm="dist/macos/arm64/OpenPhotos.app"
+          fingerprint_intel() {
+            find "$intel" -type f -exec shasum -a 256 {} + | LC_ALL=C sort
+          }
+          fingerprint_intel > "$RUNNER_TEMP/intel-before.sha256"
+          ./tools/build-macos.sh arm64
+          fingerprint_intel > "$RUNNER_TEMP/intel-after.sha256"
+          diff -u "$RUNNER_TEMP/intel-before.sha256" "$RUNNER_TEMP/intel-after.sha256"
+          test "$(xcrun lipo -archs "$arm/Contents/MacOS/OpenPhotos")" = arm64
+          codesign --verify --strict "$arm"
+          for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion LSMinimumSystemVersion; do
+            expected=$(plutil -extract "$key" raw -o - "$intel/Contents/Info.plist")
+            actual=$(plutil -extract "$key" raw -o - "$arm/Contents/Info.plist")
+            test "$expected" = "$actual" || { echo "Mac builds disagree on $key" >&2; exit 1; }
+          done
