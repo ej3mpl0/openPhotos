@@ -33,8 +33,9 @@ swiftc -O -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" \
   macos/OpenPhotos/Media.swift \
   macos/OpenPhotos/Editor.swift \
   macos/OpenPhotos/ViewerEditing.swift \
+  macos/OpenPhotos/PrivateStore.swift \
   "$LIB" \
-  -framework AppKit -framework ImageIO -framework AVFoundation -framework CoreMedia -framework CoreGraphics \
+  -framework AppKit -framework ImageIO -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework CryptoKit -framework Security \
   -o "dist/macos/$ARCH/OpenPhotos.app/Contents/MacOS/OpenPhotos"
 
 codesign --force --sign - "dist/macos/$ARCH/OpenPhotos.app"

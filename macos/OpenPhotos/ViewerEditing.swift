@@ -1,11 +1,15 @@
 import AppKit
 import AVFoundation
+import UniformTypeIdentifiers
 
 extension ViewerView {
     func beginEdit() {
         guard mode == .view, current != nil else { return }
         if editing || trimming { return }
         editURL = current?.url
+        editSession = UUID()
+        editTurns = view.turns
+        saving = false
         if current?.video == true {
             trimming = true
             editing = false
@@ -26,7 +30,10 @@ extension ViewerView {
             strokes = []
             redoStrokes = []
             cropRatio = nil
-            crop = CGRect(x: 0.08, y: 0.08, width: 0.84, height: 0.84)
+            crop = CGRect(x: 0, y: 0, width: 1, height: 1)
+            swatch = 0
+            let edge = max(imageSize.width, imageSize.height)
+            inkWidth = min(max((edge / 220).rounded(), 2), 64)
         }
         needsDisplay = true
     }
@@ -39,7 +46,10 @@ extension ViewerView {
         trimFrames = []
         activeStroke = nil
         if exporting { PhotoExport.cancelExport(); exporting = false }
+        view.turns = editTurns
         editURL = nil
+        saving = false
+        pendingLeave = nil
         cropDrag = nil
         trimDrag = nil
         needsDisplay = true
@@ -50,7 +60,10 @@ extension ViewerView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
         ctx.translateBy(x: dest.minX, y: dest.minY)
-        ctx.scaleBy(x: dest.width / imageSize.width, y: dest.height / imageSize.height)
+        let turned = view.turns % 2 == 1
+        let width = turned ? imageSize.height : imageSize.width
+        let height = turned ? imageSize.width : imageSize.height
+        ctx.scaleBy(x: dest.width / max(width, 1), y: dest.height / max(height, 1))
         for stroke in strokes { PhotoExport.paint(stroke, in: ctx) }
         if let activeStroke { PhotoExport.paint(activeStroke, in: ctx) }
         ctx.restoreGState()
@@ -183,15 +196,18 @@ extension ViewerView {
     func imagePoint(from viewPoint: CGPoint) -> CGPoint? {
         let dest = CGRect(imageRect(layoutState()))
         guard dest.width > 0, dest.contains(viewPoint) else { return nil }
+        let turned = view.turns % 2 == 1
+        let width = turned ? imageSize.height : imageSize.width
+        let height = turned ? imageSize.width : imageSize.height
         return CGPoint(
-            x: (viewPoint.x - dest.minX) / dest.width * imageSize.width,
-            y: (viewPoint.y - dest.minY) / dest.height * imageSize.height
+            x: (viewPoint.x - dest.minX) / dest.width * width,
+            y: (viewPoint.y - dest.minY) / dest.height * height
         )
     }
 
     func handleEditorClick(_ p: CGPoint) -> Bool {
         if editing || trimming {
-            if CGRect(x: 14, y: 9, width: 77, height: 34).contains(p) { cancelEdit(); return true }
+            if CGRect(x: 14, y: 9, width: 77, height: 34).contains(p) { requestLeave(nil); return true }
             if saveCopyRect().contains(p) { saveEdit(); return true }
         }
         if mode == .view && !editing && !trimming && CGRect(x: 109, y: 10, width: 82, height: 32).contains(p) {
@@ -217,7 +233,6 @@ extension ViewerView {
             }
             if p.x > bounds.width - 230 {
                 cropping.toggle()
-                if cropping { cropSession = true }
                 needsDisplay = true
                 return true
             }
@@ -241,9 +256,16 @@ extension ViewerView {
         let track = CGRect(x: 36, y: footerY + 13, width: bounds.width - 72, height: 44)
         let duration = player?.currentItem?.duration.seconds ?? trimEnd
         if track.contains(p), duration > 0 {
-            let t = Double((p.x - track.minX) / track.width) * duration
-            trimDrag = abs(t - trimStart) <= abs(t - trimEnd) ? .start : .end
-            updateTrimDrag(at: p)
+            let startX = track.minX + track.width * CGFloat(trimStart / duration)
+            let endX = track.minX + track.width * CGFloat(trimEnd / duration)
+            if abs(p.x - startX) <= 12 || abs(p.x - endX) <= 12 {
+                trimDrag = abs(p.x - startX) <= abs(p.x - endX) ? .start : .end
+                updateTrimDrag(at: p)
+            } else {
+                let t = Double((p.x - track.minX) / track.width) * duration
+                player?.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                needsDisplay = true
+            }
         }
         if hasAudio, keepAudioRect().contains(p) {
             keepAudio.toggle()
@@ -278,8 +300,16 @@ extension ViewerView {
         needsDisplay = true
     }
 
+    func finishSave() {
+        let leave = pendingLeave
+        pendingLeave = nil
+        cancelEdit()
+        leave?()
+    }
+
     func saveEdit() {
         guard let source = editURL ?? current?.url else { return }
+        guard !saving, !exporting else { return }
         let strokes = self.strokes
         let crop = cropSession ? self.crop : nil
         let turns = Int(view.turns)
@@ -287,35 +317,50 @@ extension ViewerView {
         let end = trimEnd
         let audio = keepAudio
         let trimmingNow = trimming
+        let session = editSession
         let panel = NSSavePanel()
+        panel.allowedContentTypes = trimmingNow ? [.mpeg4Movie] : [.jpeg, .png]
         panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (trimmingNow ? "-clip.mp4" : "-copy.jpg")
         panel.begin { [weak self] response in
-            guard let self, response == .OK, let dest = panel.url else { return }
+            guard let self, response == .OK, let dest = panel.url else {
+                self?.pendingLeave = nil
+                return
+            }
+            guard self.editSession == session else { return }
             if trimmingNow {
                 self.exporting = true
                 PhotoExport.exportClip(source: source, start: start, end: end, keepAudio: audio, to: dest) { error in
                     DispatchQueue.main.async {
+                        guard self.editSession == session else { return }
                         self.exporting = false
                         if let error, (error as NSError).code == 7 {
                             self.toast = "Export cancelled"
+                            self.pendingLeave = nil
                         } else {
                             self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
-                            if error == nil, self.editURL == source { self.cancelEdit() }
+                            if error == nil { self.finishSave() }
+                            else { self.pendingLeave = nil }
                         }
                         self.needsDisplay = true
                     }
                 }
             } else {
+                self.saving = true
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         try PhotoExport.saveCopy(source: source, turns: turns, crop: crop, strokes: strokes, to: dest)
                         DispatchQueue.main.async {
+                            guard self.editSession == session else { return }
+                            self.saving = false
                             self.toast = "Saved a copy"
-                            if self.editURL == source { self.cancelEdit() }
+                            self.finishSave()
                             self.needsDisplay = true
                         }
                     } catch {
                         DispatchQueue.main.async {
+                            guard self.editSession == session else { return }
+                            self.saving = false
+                            self.pendingLeave = nil
                             self.toast = error.localizedDescription
                             self.needsDisplay = true
                         }
@@ -370,7 +415,7 @@ extension ViewerView {
             slideTimer?.invalidate()
             slideTimer = nil
         } else if allowNavigation() {
-            slideTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.step(1) }
+            slideTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.step(1) }
         }
         needsDisplay = true
     }
@@ -383,14 +428,33 @@ extension ViewerView {
             return
         }
         guard let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let data = rep.representation(using: .png, properties: [:]) else { return }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("OpenPhotos-paste.png")
-        try? data.write(to: url)
-        open(url: url)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OpenPhotos-paste-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("paste.png")
+            try data.write(to: url, options: .atomic)
+            if let pasteURL { try? FileManager.default.removeItem(at: pasteURL.deletingLastPathComponent()) }
+            pasteURL = url
+            openIsolated(url)
+        } catch {
+            toast = "Couldn't paste the image"
+            needsDisplay = true
+        }
+    }
+
+    func openIsolated(_ url: URL) {
+        catalogGeneration += 1
+        items = [MediaItem(url: url, video: false)]
+        index = 0
+        mode = .view
+        showCurrent()
     }
 
     func rememberFavorite(_ path: String) {
         if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
-        UserDefaults.standard.set(Array(favorites), forKey: "favorites")
+        if !PrivateStore.saveFavorites(favorites) {
+            toast = "Couldn't update favorites"
+        }
         needsDisplay = true
     }
 }
@@ -405,7 +469,8 @@ enum TrimEdge { case start, end }
 extension ViewerView {
     func applyCropRatio() {
         guard let ratio = cropRatio, imageSize.width > 0, imageSize.height > 0 else { return }
-        let imageAspect = imageSize.width / imageSize.height
+        let turned = view.turns % 2 == 1
+        let imageAspect = (turned ? imageSize.height : imageSize.width) / (turned ? imageSize.width : imageSize.height)
         var width = crop.width
         var height = crop.height
         if width / max(height, 0.001) * imageAspect > ratio {
@@ -422,7 +487,9 @@ extension ViewerView {
     }
 
     func beginCropDrag(at p: CGPoint) {
-        guard let point = normalizedImagePoint(p) else { return }
+        guard var point = normalizedImagePoint(p) else { return }
+        point.x = min(max(point.x, 0), 1)
+        point.y = min(max(point.y, 0), 1)
         let handles: [(CGFloat, CGFloat)] = [(0, 0), (1, 0), (0, 1), (1, 1), (0.5, 0), (0.5, 1), (0, 0.5), (1, 0.5)]
         for handle in handles {
             let hx = crop.minX + crop.width * handle.0
@@ -436,7 +503,9 @@ extension ViewerView {
     }
 
     func updateCropDrag(at p: CGPoint) {
-        guard let point = normalizedImagePoint(p), let cropDrag else { return }
+        guard var point = normalizedImagePoint(p), let cropDrag else { return }
+        point.x = min(max(point.x, 0), 1)
+        point.y = min(max(point.y, 0), 1)
         switch cropDrag {
         case .move(let start):
             let dx = point.x - start.x
@@ -450,7 +519,8 @@ extension ViewerView {
             if hx == 1 { rect.size.width = max(0.05, min(point.x, 1) - rect.origin.x) }
             if hy == 0 { rect.origin.y = min(point.y, rect.maxY - 0.05); rect.size.height = crop.maxY - rect.origin.y }
             if hy == 1 { rect.size.height = max(0.05, min(point.y, 1) - rect.origin.y) }
-            crop = rect
+            crop = rect.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            if crop.isNull || crop.width < 0.05 || crop.height < 0.05 { crop = rect }
             if cropRatio != nil { applyCropRatio() }
         }
         cropSession = true
@@ -470,6 +540,7 @@ extension ViewerView {
         let duration = max(player?.currentItem?.duration.seconds ?? trimEnd, 0.001)
         let startX = track.minX + track.width * CGFloat(trimStart / duration)
         let endX = track.minX + track.width * CGFloat(trimEnd / duration)
+        guard abs(p.x - startX) <= 12 || abs(p.x - endX) <= 12 else { return false }
         trimDrag = abs(p.x - startX) <= abs(p.x - endX) ? .start : .end
         updateTrimDrag(at: p)
         return true

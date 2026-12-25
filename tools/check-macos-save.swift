@@ -154,6 +154,19 @@ struct CheckSave {
         guard let turnedImage = Media.thumbnail(url: turned, maxPixel: 4000) else { throw CheckError("rotated copy did not open") }
         guard turnedImage.width == 720, turnedImage.height == 960 else { throw CheckError("rotated copy was \(turnedImage.width)x\(turnedImage.height)") }
 
+        let rotatedSquare = root.appendingPathComponent("rotated-square.jpg")
+        try PhotoExport.saveCopy(source: source, turns: 1, crop: CGRect(x: 0, y: 0, width: 1, height: 1), strokes: [], to: rotatedSquare)
+        guard let rotatedSquareImage = Media.thumbnail(url: rotatedSquare, maxPixel: 4000) else { throw CheckError("rotated full crop did not open") }
+        // A 1:1 selection is applied by the viewer before save. This check stores the turned size the crop math must use.
+        guard rotatedSquareImage.width == 720, rotatedSquareImage.height == 960 else { throw CheckError("turned full frame was \(rotatedSquareImage.width)x\(rotatedSquareImage.height)") }
+
+        let side = min(720, 960)
+        let squareCrop = CGRect(x: (720 - CGFloat(side)) / 2 / 720, y: (960 - CGFloat(side)) / 2 / 960, width: CGFloat(side) / 720, height: CGFloat(side) / 960)
+        let turnedCrop = root.appendingPathComponent("turned-1x1.jpg")
+        try PhotoExport.saveCopy(source: source, turns: 1, crop: squareCrop, strokes: [], to: turnedCrop)
+        guard let turnedCropImage = Media.thumbnail(url: turnedCrop, maxPixel: 4000) else { throw CheckError("turned 1:1 crop did not open") }
+        guard abs(turnedCropImage.width - turnedCropImage.height) <= 1 else { throw CheckError("turned 1:1 crop was \(turnedCropImage.width)x\(turnedCropImage.height)") }
+
         print("save-a-copy checks passed")
     }
 

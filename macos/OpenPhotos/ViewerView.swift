@@ -10,7 +10,7 @@ final class ViewerView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         registerForDraggedTypes([.fileURL])
-        favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+        favorites = PrivateStore.loadFavorites()
         observePressure()
     }
 
@@ -88,6 +88,12 @@ final class ViewerView: NSView {
     var exporting = false
     var trimFrames: [CGImage?] = []
     var editURL: URL?
+    var editSession = UUID()
+    var editTurns: UInt8 = 0
+    var saving = false
+    var pendingLeave: (() -> Void)?
+    var pasteURL: URL?
+    var allowClose = false
     var catalogGeneration = 0
     var loadGeneration = 0
     let rates: [UInt16] = [50, 75, 100, 125, 150, 175, 200]
@@ -126,7 +132,7 @@ final class ViewerView: NSView {
             cropping: cropping ? 1 : 0,
             info: info ? 1 : 0,
             compare: compareItem == nil ? 0 : 1,
-            tile: 180
+            tile: 210
         ))
     }
 
@@ -178,18 +184,54 @@ final class ViewerView: NSView {
         }
     }
 
+    func hasUnsavedEdit() -> Bool {
+        if trimming { return true }
+        guard editing else { return false }
+        return !strokes.isEmpty || cropSession || view.turns != editTurns || activeStroke != nil
+    }
+
     func allowNavigation() -> Bool {
-        if exporting {
+        if exporting || saving {
             toast = "Finish or cancel the export first"
             needsDisplay = true
             return false
         }
-        if editing || trimming {
-            toast = "Save or cancel the edit first"
-            needsDisplay = true
+        if hasUnsavedEdit() {
+            requestLeave(nil)
             return false
         }
+        if editing || trimming { cancelEdit() }
         return true
+    }
+
+    func requestLeave(_ proceed: (() -> Void)?, stay: (() -> Void)? = nil) {
+        if exporting || saving {
+            toast = "Finish or cancel the export first"
+            needsDisplay = true
+            stay?()
+            return
+        }
+        guard hasUnsavedEdit() else {
+            if editing || trimming { cancelEdit() }
+            proceed?()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Discard changes?"
+        alert.informativeText = "Your edits will be lost. The original will stay intact."
+        alert.addButton(withTitle: "Save a copy")
+        alert.addButton(withTitle: "Discard")
+        alert.addButton(withTitle: "Keep editing")
+        let response = alert.runModal()
+        if response == .alertFirstButtonReturn {
+            pendingLeave = proceed
+            saveEdit()
+        } else if response == .alertSecondButtonReturn {
+            cancelEdit()
+            proceed?()
+        } else {
+            stay?()
+        }
     }
 
     func showCurrent() {
@@ -247,6 +289,7 @@ final class ViewerView: NSView {
         self.layer?.addSublayer(layer)
         self.player = player
         self.playerLayer = layer
+        player.volume = 0.75
         player.defaultRate = speed
         player.play()
         player.rate = speed
@@ -808,6 +851,11 @@ final class ViewerView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        if mode == .grid {
+            needsDisplay = true
+            requestVisibleThumbs()
+            return
+        }
         guard mode == .view, imageSize.width > 0 else { return }
         let p = convert(event.locationInWindow, from: nil)
         let layout = layoutState()
@@ -843,6 +891,7 @@ final class ViewerView: NSView {
             let loaded = Media.loadPhoto(url: url, areaWidth: CGFloat(area.w), areaHeight: CGFloat(area.h), scale: scale, zoom: zoom)
             DispatchQueue.main.async {
                 guard let self, self.loadGeneration == generation, self.current?.url == url, let loaded else { return }
+                if let current = self.image, max(current.width, current.height) > max(loaded.image.width, loaded.image.height) { return }
                 self.image = loaded.image
                 self.needsDisplay = true
             }
@@ -853,7 +902,7 @@ final class ViewerView: NSView {
     private func handleClick(_ p: CGPoint, count: Int) -> Bool {
         let w = bounds.width
         if p.y < 52 {
-            if p.x > w - 45 { window?.close(); return true }
+            if p.x > w - 45 { window?.performClose(nil); return true }
             if p.x > w - 90 { window?.zoom(nil); return true }
             if p.x > w - 135 { window?.miniaturize(nil); return true }
             if editing || trimming { return false }
@@ -910,11 +959,10 @@ final class ViewerView: NSView {
                         view = op_view_fit(view)
                     } else if CGRect(x: zx + 199, y: footer.midY - 17, width: labeled ? 86 : 34, height: 34).contains(p) {
                         view = op_view_rotate(view, 1)
-                    } else if !compact && CGRect(x: zx + (labeled ? 52 : 0) + 93, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                    } else if !compact && CGRect(x: zx + 146 + (labeled ? 52 : 0) + 93, y: footer.midY - 17, width: 34, height: 34).contains(p) {
                         beginEdit()
                         cropping = true
-                        cropSession = true
-                    } else if !compact && CGRect(x: zx + (labeled ? 52 : 0) + 133, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                    } else if !compact && CGRect(x: zx + 146 + (labeled ? 52 : 0) + 133, y: footer.midY - 17, width: 34, height: 34).contains(p) {
                         toggleCompare()
                     } else if CGRect(x: footer.width - 90, y: footer.midY - 17, width: 34, height: 34).contains(p) {
                         toggleSlideshow()
@@ -1028,20 +1076,21 @@ final class ViewerView: NSView {
     override func keyDown(with event: NSEvent) {
         let chars = event.charactersIgnoringModifiers ?? ""
         let cmd = event.modifierFlags.contains(.command)
+        if cmd && (chars == "c" || chars == "C") { return }
+        if cmd && (chars == "l" || chars == "L") { return }
         switch chars {
         case "\u{1b}":
             if help { help = false; needsDisplay = true }
             else if speedMenu { speedMenu = false; needsDisplay = true }
             else if exporting { PhotoExport.cancelExport(); exporting = false; toast = "Export cancelled"; needsDisplay = true }
-            else if editing || trimming { cancelEdit() }
+            else if editing || trimming { requestLeave(nil) }
             else if mode != .home, allowNavigation() { mode = mode == .view ? .grid : .home; needsDisplay = true }
         case "c", "C":
-            toggleCompare()
+            if !editing { toggleCompare() }
         case "x", "X":
-            if mode == .view {
+            if mode == .view, current?.video != true {
                 if !editing { beginEdit() }
                 cropping = true
-                cropSession = true
                 needsDisplay = true
             }
         case "g", "G":
@@ -1087,6 +1136,7 @@ final class ViewerView: NSView {
         case "m", "M":
             if current?.video == true { player?.isMuted.toggle(); needsDisplay = true }
         case "a", "A":
+            if editing { return }
             if let path = current?.url.path {
                 rememberFavorite(path)
             }

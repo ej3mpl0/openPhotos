@@ -60,7 +60,11 @@ enum PhotoExport {
         let composed = try compose(image, turns: turns, crop: crop, strokes: strokes)
         let scratch = try makeScratch(for: destination)
         defer { scratch.cleanup() }
-        let type = destination.pathExtension.lowercased() == "png" ? UTType.png.identifier : UTType.jpeg.identifier
+        let ext = destination.pathExtension.lowercased()
+        guard ext == "png" || ext == "jpg" || ext == "jpeg" else {
+            throw exportError(12, "Save a copy as PNG or JPEG.")
+        }
+        let type = ext == "png" ? UTType.png.identifier : UTType.jpeg.identifier
         guard let dest = CGImageDestinationCreateWithURL(scratch.file as CFURL, type as CFString, 1, nil) else {
             throw exportError(3, "Couldn't create the copy.")
         }
@@ -91,6 +95,18 @@ enum PhotoExport {
         } catch {
             endJob(job)
             completion(error)
+            return
+        }
+        guard destination.pathExtension.lowercased() == "mp4" else {
+            scratch.cleanup()
+            endJob(job)
+            completion(exportError(12, "Save the clip as MP4."))
+            return
+        }
+        guard start.isFinite, end.isFinite, start >= 0, end > start, end - start >= 0.1 else {
+            scratch.cleanup()
+            endJob(job)
+            completion(exportError(13, "Choose a valid trim range."))
             return
         }
         let asset = AVURLAsset(url: source)
@@ -302,7 +318,7 @@ enum PhotoExport {
         let marker = stroke.tool == .marker
         ctx.setStrokeColor(stroke.color.withAlphaComponent(marker ? 0.42 : 1).cgColor)
         ctx.setFillColor(stroke.color.withAlphaComponent(marker ? 0.42 : 1).cgColor)
-        ctx.setLineWidth(marker ? stroke.width * 2.2 : stroke.width)
+        ctx.setLineWidth(marker ? stroke.width * 3 : stroke.width)
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         switch stroke.tool {

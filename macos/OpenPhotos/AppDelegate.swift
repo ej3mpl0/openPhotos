@@ -53,7 +53,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        viewer?.allowNavigation() ?? true
+        guard let viewer else { return true }
+        if viewer.allowClose { return true }
+        viewer.requestLeave { [weak self] in
+            self?.viewer.allowClose = true
+            self?.window.close()
+            self?.viewer.allowClose = false
+        }
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let viewer, viewer.hasUnsavedEdit() || viewer.exporting || viewer.saving else { return .terminateNow }
+        viewer.requestLeave({
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }, stay: {
+            NSApp.reply(toApplicationShouldTerminate: false)
+        })
+        return .terminateLater
     }
 
     private func pick(folder: Bool) {

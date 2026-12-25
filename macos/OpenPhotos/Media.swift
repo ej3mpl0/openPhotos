@@ -76,8 +76,8 @@ enum Media {
         let size = [5, 6, 7, 8].contains(orientation) ? CGSize(width: rawH, height: rawW) : CGSize(width: rawW, height: rawH)
         let longest = max(size.width, size.height)
         let fit = min(areaWidth / max(size.width, 1), areaHeight / max(size.height, 1))
-        let pointScale = zoom ?? min(fit, 1 / max(scale, 1))
-        let requested = max(64, Int(ceil(longest * pointScale * max(scale, 1))))
+        let physical = zoom ?? min(fit * max(scale, 1), 1)
+        let requested = max(64, Int(ceil(longest * physical)))
         let maxPixel = Int(min(longest, CGFloat(requested)))
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
