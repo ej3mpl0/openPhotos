@@ -35,11 +35,12 @@ pub enum Pick<'a> {
     File,
     Folder,
     Save(&'a str),
+    SaveVideo(&'a str),
 }
 
 pub fn picker(hwnd: HWND, what: Pick) -> Result<Option<PathBuf>> {
     unsafe {
-        let cls = if matches!(what, Pick::Save(_)) {
+        let cls = if matches!(what, Pick::Save(_) | Pick::SaveVideo(_)) {
             &FileSaveDialog
         } else {
             &FileOpenDialog
@@ -84,6 +85,16 @@ pub fn picker(hwnd: HWND, what: Pick) -> Result<Option<PathBuf>> {
             Pick::Folder => {
                 dlg.SetTitle(w!("Open folder"))?;
                 flags |= FOS_PICKFOLDERS;
+            }
+            Pick::SaveVideo(suggest) => {
+                dlg.SetTitle(w!("Save video clip"))?;
+                dlg.SetFileTypes(&[COMDLG_FILTERSPEC {
+                    pszName: w!("MP4 video"),
+                    pszSpec: w!("*.mp4"),
+                }])?;
+                dlg.SetDefaultExtension(w!("mp4"))?;
+                dlg.SetFileName(PCWSTR(wide(suggest).as_ptr()))?;
+                flags |= FOS_OVERWRITEPROMPT | FOS_STRICTFILETYPES;
             }
             Pick::Save(suggest) => {
                 dlg.SetTitle(w!("Save a copy"))?;

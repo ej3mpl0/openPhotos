@@ -2,6 +2,8 @@ use super::*;
 use crate::{
     clipboard,
     geometry::rect,
+    media::trim::Edge,
+    render::ink::Tool,
     window::{Event, Keys},
 };
 use windows::Win32::UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*};
@@ -130,14 +132,27 @@ pub(super) enum Drag {
         edges: u8,
     },
     Slider(Action, Rect),
+    Ink(Rect),
+    Trim {
+        edge: Edge,
+        track: Rect,
+        offset: f32,
+    },
 }
 
 const L: u8 = 1;
 const T: u8 = 2;
 const R: u8 = 4;
 const B: u8 = 8;
+const MOVE_SELECTION: u8 = 16;
 
-fn edges(p: Point, r: Rect) -> u8 {
+fn crop_edges(p: Point, image: Rect, crop: Rect) -> u8 {
+    let r = rect(
+        image.x + crop.x * image.w,
+        image.y + crop.y * image.h,
+        crop.w * image.w,
+        crop.h * image.h,
+    );
     if !r.inset(-9.).contains(p) {
         return 0;
     }
@@ -155,7 +170,23 @@ fn edges(p: Point, r: Rect) -> u8 {
     } else {
         0
     };
-    if x == 0 && y == 0 { 16 } else { x | y }
+    // Drag inside a full-frame selection to draw a new crop.
+    if x == 0 && y == 0 && crop != rect(0., 0., 1., 1.) {
+        MOVE_SELECTION
+    } else {
+        x | y
+    }
+}
+
+fn crop_cursor(edges: u8) -> windows::core::PCWSTR {
+    match edges {
+        0 => IDC_CROSS,
+        L | R => IDC_SIZEWE,
+        T | B => IDC_SIZENS,
+        MOVE_SELECTION => IDC_SIZEALL,
+        e if e == (L | T) || e == (R | B) => IDC_SIZENWSE,
+        _ => IDC_SIZENESW,
+    }
 }
 
 fn crop_rect(start: Point, p: Point, initial: Rect, image: Rect, edges: u8) -> Rect {
@@ -168,7 +199,7 @@ fn crop_rect(start: Point, p: Point, initial: Rect, image: Rect, edges: u8) -> R
     let (a, b) = (relative(start), relative(p));
     let min_w = (5. / image.w).min(0.1);
     let min_h = (5. / image.h).min(0.1);
-    if edges == 16 {
+    if edges == MOVE_SELECTION {
         return rect(
             (initial.x + b.x - a.x).clamp(0., (1. - initial.w).max(0.)),
             (initial.y + b.y - a.y).clamp(0., (1. - initial.h).max(0.)),
@@ -235,12 +266,14 @@ impl App {
         self.dirty = true;
     }
     fn escape(&mut self, c: &Canvas) {
-        if self.popup.is_some() {
+        if self.popup == Some(Popup::Saving) {
+            self.action(c, Action::StopExport);
+        } else if self.popup.is_some() {
             self.dismiss();
         } else if self.search {
             self.search = false;
-        } else if self.crop.is_some() {
-            self.action(c, Action::CancelCrop);
+        } else if self.in_editor() {
+            self.action(c, Action::CancelEdit);
         } else if self.compare.is_some() {
             self.action(c, Action::Compare);
         } else if self.slideshow {
@@ -249,7 +282,7 @@ impl App {
             self.set_fullscreen(false);
         } else if self.mode == Mode::Grid {
             if self.catalog.len() > 0 {
-                self.activate(c);
+                self.activate();
             } else {
                 self.home();
             }
@@ -262,7 +295,6 @@ impl App {
     fn key(&mut self, c: &Canvas, key: VIRTUAL_KEY, keys: Keys) {
         use Action::*;
         self.activity();
-        self.video_click = false;
         if key == VK_ESCAPE {
             if !keys.repeat {
                 self.escape(c);
@@ -300,9 +332,14 @@ impl App {
                     self.confirm(c)
                 }
                 Popup::Rename => self.input.key(self.hwnd, &mut self.rename, key, keys.ctrl),
-                Popup::Menu(_) | Popup::Sort(_) if matches!(key, VK_UP | VK_DOWN) => {
+                Popup::Menu(_) | Popup::Sort(_) | Popup::Speed
+                    if matches!(key, VK_UP | VK_DOWN) =>
+                {
                     self.tab(key == VK_UP)
                 }
+                Popup::Speed if key == VK_V && keys.shift => self.action(c, Rate(100)),
+                Popup::Speed if key == VK_V && !keys.repeat => self.dismiss(),
+                Popup::Speed if matches!(key, VK_1 | VK_NUMPAD1) => self.action(c, Rate(100)),
                 _ => {}
             }
             return;
@@ -311,7 +348,7 @@ impl App {
             if key == VK_RETURN {
                 self.search = false;
                 if self.catalog.len() > 0 {
-                    self.activate(c);
+                    self.activate();
                 }
             } else {
                 self.input
@@ -322,6 +359,93 @@ impl App {
         }
         if matches!(key, VK_CONTROL | VK_SHIFT | VK_MENU) {
             return;
+        }
+        if let Some(editor) = &self.photo {
+            if self.drag.is_some() {
+                return;
+            }
+            if self.focus == Some(InkWidth) && matches!(key, VK_LEFT | VK_RIGHT) {
+                let e = self.photo.as_mut().unwrap();
+                e.width =
+                    (e.width + if key == VK_LEFT { -1. } else { 1. }).clamp(1., e.max_width());
+                return;
+            }
+            let a = match key {
+                VK_Z if keys.ctrl && keys.shift => RedoEdit,
+                VK_Z if keys.ctrl => UndoEdit,
+                VK_Y if keys.ctrl => RedoEdit,
+                VK_C if keys.ctrl => Copy,
+                VK_S if keys.ctrl => Export,
+                _ if keys.ctrl => return,
+                VK_RETURN => Export,
+                VK_X => Crop,
+                VK_D => Draw,
+                VK_R if !keys.shift
+                    && editor.cropping
+                    && !matches!(editor.state.aspect, Aspect::Free | Aspect::Square) =>
+                {
+                    SwapRatio
+                }
+                VK_R if keys.shift => TurnLeft,
+                VK_R => Turn,
+                VK_0 | VK_NUMPAD0 if editor.cropping => ResetCrop,
+                VK_1 | VK_NUMPAD1 if editor.cropping => Ratio(Aspect::Free),
+                VK_2 | VK_NUMPAD2 if editor.cropping => Ratio(Aspect::Square),
+                VK_3 | VK_NUMPAD3 if editor.cropping => Ratio(Aspect::Classic),
+                VK_4 | VK_NUMPAD4 if editor.cropping => Ratio(Aspect::Print),
+                VK_5 | VK_NUMPAD5 if editor.cropping => Ratio(Aspect::Wide),
+                VK_B => Brush(Tool::Pen),
+                VK_M => Brush(Tool::Marker),
+                VK_E => Brush(Tool::Eraser),
+                VK_A => Brush(Tool::Arrow),
+                VK_H => Brush(Tool::Pan),
+                VK_F | VK_0 | VK_NUMPAD0 => Fit,
+                VK_OEM_PLUS | VK_ADD => Zoom(1),
+                VK_OEM_MINUS | VK_SUBTRACT => Zoom(-1),
+                _ => return,
+            };
+            if !keys.repeat || matches!(a, UndoEdit | RedoEdit | Zoom(_)) {
+                self.focus = None;
+                self.action(c, a);
+            }
+            return;
+        }
+        if self.trim.is_some() {
+            let a = match key {
+                VK_LEFT | VK_RIGHT => {
+                    let delta = if key == VK_LEFT { -1 } else { 1 };
+                    if let Some(TrimEdge(edge) | MarkEdge(edge)) = self.focus
+                        && !keys.ctrl
+                    {
+                        Nudge(edge, delta)
+                    } else {
+                        self.seek_by(delta as f64 * if keys.ctrl { 5. } else { 0.1 });
+                        return;
+                    }
+                }
+                VK_SPACE => Play,
+                VK_I => MarkEdge(Edge::Start),
+                VK_O if !keys.ctrl => MarkEdge(Edge::End),
+                VK_0 | VK_NUMPAD0 => ResetTrim,
+                VK_RETURN | VK_S if key == VK_RETURN || keys.ctrl => SaveClip,
+                _ => return,
+            };
+            if !keys.repeat || matches!(a, Nudge(_, _)) {
+                self.action(c, a);
+            }
+            return;
+        }
+        if let Some(focus) = self.focus
+            && matches!(key, VK_LEFT | VK_RIGHT)
+        {
+            let sign = if key == VK_LEFT { -1 } else { 1 };
+            if focus == Seek {
+                self.seek_by(5. * sign as f64);
+                return;
+            } else if focus == Volume {
+                self.volume(self.prefs.audio.volume as i32 + 5 * sign);
+                return;
+            }
         }
         self.focus = None;
         if keys.ctrl {
@@ -339,20 +463,17 @@ impl App {
                         Copy
                     },
                 ),
-                VK_S => self.action(
+                VK_S => self.action(c, if keys.shift { Export } else { Save }),
+                VK_E => self.action(
                     c,
-                    if keys.shift || self.crop.is_some() {
-                        Export
+                    if self.video.is_some() {
+                        Trim
                     } else {
-                        Save
+                        PhotoEdit
                     },
                 ),
                 VK_LEFT | VK_RIGHT if self.video.is_some() => {
-                    if let Some(v) = &mut self.video {
-                        let time = v.position() + if key == VK_LEFT { -5. } else { 5. };
-                        let _ = v.seek(time);
-                        trace(format_args!("seek {:.2}", time.max(0.).min(v.duration())));
-                    }
+                    self.seek_by(if key == VK_LEFT { -5. } else { 5. });
                 }
                 VK_UP | VK_DOWN if self.video.is_some() => {
                     self.volume(self.prefs.audio.volume as i32 + if key == VK_UP { 5 } else { -5 });
@@ -367,23 +488,6 @@ impl App {
         if self.mode == Mode::Home {
             if key == VK_RETURN || key == VK_O {
                 self.action(c, Open);
-            }
-            return;
-        }
-        if self.crop.is_some() {
-            let a = match key {
-                VK_RETURN => Export,
-                VK_0 | VK_NUMPAD0 => ResetCrop,
-                VK_1 | VK_NUMPAD1 => Ratio(Aspect::Free),
-                VK_2 | VK_NUMPAD2 => Ratio(Aspect::Square),
-                VK_3 | VK_NUMPAD3 => Ratio(Aspect::Classic),
-                VK_4 | VK_NUMPAD4 => Ratio(Aspect::Print),
-                VK_5 | VK_NUMPAD5 => Ratio(Aspect::Wide),
-                VK_R if !matches!(self.aspect, Aspect::Free | Aspect::Square) => SwapRatio,
-                _ => return,
-            };
-            if !keys.repeat {
-                self.action(c, a);
             }
             return;
         }
@@ -460,19 +564,15 @@ impl App {
             VK_B => Backdrop,
             VK_T => Strip,
             VK_C => Compare,
+            VK_X if self.video.is_some() => Trim,
             VK_X => Crop,
-            VK_R if keys.shift => {
-                self.zoom_motion = None;
-                self.view.rotate(false);
-                self.depot.request_details(Vec::new());
-                self.upgrade_at = Some(after(125));
-                return;
-            }
+            VK_R if keys.shift => TurnLeft,
             VK_R => Turn,
             VK_F11 | VK_RETURN => Fullscreen,
             VK_SPACE if self.video.is_some() || self.needs_player() => Play,
             VK_SPACE => Slide,
             VK_M if self.video.is_some() || self.needs_player() => Mute,
+            VK_V if self.video.is_some() && keys.shift => Rate(100),
             VK_V if self.video.is_some() => Speed,
             VK_L if self.video.is_some() || self.needs_player() => Loop,
             VK_APPS => More,
@@ -486,10 +586,18 @@ impl App {
         match a {
             Action::Seek => {
                 if let Some(v) = &mut self.video {
+                    if self.trim.is_some() && v.playing() {
+                        let _ = v.toggle();
+                    }
                     let _ = v.seek(f as f64 * v.duration());
                 }
             }
             Action::Volume => self.volume((f * 100.).round() as i32),
+            Action::InkWidth => {
+                if let Some(editor) = &mut self.photo {
+                    editor.width = (1. + f * (editor.max_width() - 1.)).round();
+                }
+            }
             Action::ScrollBar => {
                 let g = self.frame.layout.grid;
                 let h = (r.h * r.h / g.total).max(28.);
@@ -504,9 +612,10 @@ impl App {
         self.activity();
         self.mouse = p;
         self.focus = None;
-        self.video_click = false;
         if self.popup.is_some() && self.frame.popup.is_none_or(|r| !r.contains(p)) {
-            self.dismiss();
+            if self.popup != Some(Popup::Saving) {
+                self.dismiss();
+            }
             return;
         }
         let hit = self.frame.at(p);
@@ -516,7 +625,22 @@ impl App {
         if let Some(hit) = hit {
             let a = hit.action;
             self.pressed = Some(a);
-            if matches!(a, Action::Seek | Action::Volume | Action::ScrollBar) {
+            if let Action::TrimEdge(edge) = a
+                && let Some(trim) = &self.trim
+            {
+                let track = ui::trim_track(self.frame.layout.footer);
+                let at = track.x + track.w * (trim.range.value(edge) / trim.range.duration) as f32;
+                let time = trim.range.value(edge);
+                self.drag = Some(Drag::Trim {
+                    edge,
+                    track,
+                    offset: p.x - at,
+                });
+                self.trim_to(edge, time);
+            } else if matches!(
+                a,
+                Action::Seek | Action::Volume | Action::ScrollBar | Action::InkWidth
+            ) {
                 let r = hit.rect;
                 self.drag = Some(Drag::Slider(a, r));
                 self.slider(a, r, p);
@@ -531,26 +655,35 @@ impl App {
         if !l.stage.contains(p) || l.footer.contains(p) || l.top.contains(p) {
             return;
         }
-        if let Some(initial) = self.crop
-            && let Some(s) = self.current_size()
+        if self.photo.is_some() {
+            self.zoom_motion = None;
+        }
+        if let Some(editor) = &mut self.photo
+            && editor.cropping
         {
-            let image = self.view.bounds(l.image, s, c.dpi);
-            let area = rect(
-                image.x + initial.x * image.w,
-                image.y + initial.y * image.h,
-                initial.w * image.w,
-                initial.h * image.h,
-            );
-            let edges = edges(p, area);
+            let initial = editor.state.crop;
+            let (image, _) = editor.placement(self.view, l.image, c.dpi);
+            let edges = crop_edges(p, image, initial);
             if edges == 0 && !image.contains(p) {
                 return;
             }
+            editor.begin_drag();
             self.drag = Some(Drag::Selection {
                 start: p,
                 initial,
                 image,
                 edges,
             });
+        } else if let Some(editor) = &mut self.photo
+            && editor.tool != Tool::Pan
+        {
+            let (image, visible) = editor.placement(self.view, l.image, c.dpi);
+            if !visible.contains(p) {
+                return;
+            }
+            editor.begin_drag();
+            editor.mark(c, image, p);
+            self.drag = Some(Drag::Ink(image));
         } else {
             self.drag = Some(Drag::Pan {
                 start: p,
@@ -577,6 +710,25 @@ impl App {
         self.reveal_controls();
         match self.drag {
             Some(Drag::Slider(a, r)) => self.slider(a, r, p),
+            Some(Drag::Ink(image)) => {
+                if let Some(editor) = &mut self.photo {
+                    editor.mark(c, image, p);
+                    self.dirty = true;
+                }
+            }
+            Some(Drag::Trim {
+                edge,
+                track,
+                offset,
+            }) => {
+                if let Some(trim) = &self.trim {
+                    self.trim_to(
+                        edge,
+                        track.fraction(p.x - offset) as f64 * trim.range.duration,
+                    );
+                    self.dirty = true;
+                }
+            }
             Some(Drag::Pan {
                 start,
                 last,
@@ -613,19 +765,28 @@ impl App {
                     }
                 };
                 let pivot = pt(axis(start.x, p.x, L, R), axis(start.y, p.y, T, B));
-                if let Some(size) = self.current_size() {
-                    self.crop = Some(self.aspect.constrain(
+                if let Some(editor) = &mut self.photo {
+                    let state = &mut editor.state;
+                    state.crop = state.aspect.constrain(
                         r,
                         pivot,
-                        size.turned(self.view.turns),
-                        self.vertical,
-                    ));
+                        state.drawing.size.turned(state.turns),
+                        state.vertical,
+                    );
                 }
                 self.dirty = true;
             }
             _ => {}
         }
-        let cursor = if self.drag.is_some() && self.pressed.is_none() {
+        let cursor = if matches!(self.drag, Some(Drag::Trim { .. }))
+            || matches!(new, Some(Action::TrimEdge(_)))
+        {
+            IDC_SIZEWE
+        } else if matches!(self.drag, Some(Drag::Ink(_))) {
+            IDC_CROSS
+        } else if let Some(Drag::Selection { edges, .. }) = self.drag {
+            crop_cursor(edges)
+        } else if self.drag.is_some() && self.pressed.is_none() {
             IDC_SIZEALL
         } else if self
             .frame
@@ -635,14 +796,34 @@ impl App {
             IDC_IBEAM
         } else if self.frame.at(p).is_some() {
             IDC_HAND
-        } else if self.crop.is_some() && self.frame.layout.image.contains(p) {
-            IDC_CROSS
+        } else if let Some(editor) = &self.photo
+            && self.frame.layout.image.contains(p)
+            && self.popup.is_none()
+        {
+            let (image, visible) = editor.placement(self.view, l.image, c.dpi);
+            if editor.cropping {
+                let edges = crop_edges(p, image, editor.state.crop);
+                if edges == 0 && !image.contains(p) {
+                    IDC_ARROW
+                } else {
+                    crop_cursor(edges)
+                }
+            } else if editor.tool == Tool::Pan {
+                IDC_SIZEALL
+            } else if visible.contains(p) {
+                IDC_CROSS
+            } else {
+                IDC_ARROW
+            }
         } else {
             IDC_ARROW
         };
         window::cursor(cursor);
     }
     fn pan(&mut self, c: &Canvas, pinned: bool, delta: Point) {
+        if self.trim.is_some() || self.cropping() {
+            return;
+        }
         self.zoom_motion = None;
         let layout = self.layout(c);
         let area = if pinned { layout.pinned } else { layout.image };
@@ -652,6 +833,7 @@ impl App {
             self.catalog.current()
         };
         if let Some(size) = item.and_then(|i| self.size_of(i)) {
+            let size = self.photo.as_ref().map_or(size, |e| e.view_size());
             let image = self.view.bounds(area, size, c.dpi);
             self.view.drag(area, image, delta);
             self.upgrade_at = Some(after(100));
@@ -659,6 +841,12 @@ impl App {
         }
     }
     fn up(&mut self, c: &Canvas, p: Point) {
+        if self.mouse != p && self.drag.is_some() {
+            self.move_mouse(c, p);
+        }
+        if let Some(editor) = &mut self.photo {
+            editor.finish_drag();
+        }
         let drag = self.drag.take();
         let pressed = self.pressed.take();
         self.mouse = p;
@@ -672,7 +860,6 @@ impl App {
             && (self.video.is_some() || self.needs_player())
             && (p.x - start.x).hypot(p.y - start.y) < 4.
         {
-            self.video_click = true;
             self.action(c, Action::Play);
         }
         if let Some(a) = pressed
@@ -682,7 +869,13 @@ impl App {
         }
     }
     fn scroll(&mut self, c: &Canvas, p: Point, delta: f32, ctrl: bool) {
-        if self.popup.is_some() || self.crop.is_some() {
+        if self.photo.is_some() && self.popup.is_none() && self.drag.is_none() {
+            if self.frame.layout.image.contains(p) {
+                self.zoom(c, p, 1.22f32.powf(delta), true);
+            }
+            return;
+        }
+        if self.popup.is_some() || self.in_editor() {
             return;
         }
         self.activity();
@@ -697,6 +890,8 @@ impl App {
             if l.side.contains(p) {
                 self.info_scroll =
                     (self.info_scroll - delta * 62.).clamp(0., self.frame.info_height);
+            } else if l.footer.contains(p) && self.video.is_some() {
+                self.volume(self.prefs.audio.volume as i32 + (delta * 5.).round() as i32);
             } else if l.strip.contains(p) || (self.prefs.wheel_navigation && !ctrl) {
                 self.wheel_remainder -= delta;
                 let steps = self.wheel_remainder.trunc() as isize;
@@ -704,8 +899,6 @@ impl App {
                 if steps != 0 {
                     self.step(c, steps);
                 }
-            } else if l.footer.contains(p) && self.video.is_some() {
-                self.volume(self.prefs.audio.volume as i32 + (delta * 5.).round() as i32);
             } else {
                 self.zoom(c, p, 1.22f32.powf(delta), true);
             }
@@ -717,19 +910,28 @@ impl App {
             Event::Resize => self.resized(c),
             Event::Paint | Event::Activate => self.dirty = true,
             Event::LostFocus => {
+                if let Some(editor) = &mut self.photo {
+                    editor.finish_drag();
+                }
                 self.pressed = None;
                 self.drag = None;
                 self.focus = None;
-                if matches!(self.popup, Some(Popup::Menu(_) | Popup::Sort(_))) {
+                if matches!(
+                    self.popup,
+                    Some(Popup::Menu(_) | Popup::Sort(_) | Popup::Speed)
+                ) {
                     self.dismiss();
                 }
                 self.dirty = true;
             }
-            Event::Open(path) => self.open(c, path),
+            Event::Open(path) => self.open(path),
             Event::Down(p) => self.down(c, p),
             Event::Up(p) => self.up(c, p),
             Event::Move(p) => self.move_mouse(c, p),
             Event::CancelDrag => {
+                if let Some(editor) = &mut self.photo {
+                    editor.finish_drag();
+                }
                 self.pressed = None;
                 self.drag = None;
                 self.dirty = true;
@@ -742,23 +944,26 @@ impl App {
             }
             Event::Scroll(p, delta, ctrl) => self.scroll(c, p, delta, ctrl),
             Event::Step(n) => {
-                if self.popup.is_none() {
+                if self.popup.is_none() && !self.in_editor() {
                     self.step(c, n);
                 }
             }
             Event::Double(p) => {
-                if self.frame.at(p).is_some() {
-                    self.down(c, p);
-                } else if self.popup.is_none()
-                    && self.crop.is_none()
+                // Windows replaces the second button-down with a double-click.
+                // On video the following button-up must still toggle playback.
+                if self.mode == Mode::View
+                    && self.popup.is_none()
+                    && !self.in_editor()
+                    && self.catalog.current().is_some_and(|item| !item.video)
+                    && self.frame.at(p).is_none()
                     && self.frame.layout.stage.contains(p)
                 {
-                    if std::mem::take(&mut self.video_click) {
-                        self.action(c, Action::Play);
-                    }
                     self.action(c, Action::Fullscreen);
+                } else {
+                    self.down(c, p);
                 }
             }
+            Event::Context(_) if self.popup == Some(Popup::Saving) || self.in_editor() => {}
             Event::Context(p) => {
                 if self.popup.is_some() {
                     self.dismiss();
@@ -772,7 +977,7 @@ impl App {
                 }
             }
             Event::Middle => {
-                if self.popup.is_none() {
+                if self.popup.is_none() && !self.in_editor() {
                     self.action(
                         c,
                         if self.view.zoom.is_none() {
@@ -787,8 +992,7 @@ impl App {
             Event::Character(ch) => self.character(c, ch),
             Event::Gesture(p, d, first) => {
                 let (last, old) = self.gesture;
-                if !first && self.mode == Mode::View && self.popup.is_none() && self.crop.is_none()
-                {
+                if !first && self.mode == Mode::View && self.popup.is_none() && !self.in_editor() {
                     if d > 0. && old > 0. {
                         self.zoom(c, p, d / old, false);
                     } else {
@@ -821,7 +1025,12 @@ mod tests {
     fn drag_is_bounded_even_outside_image() {
         let image = rect(50., 50., 500., 500.);
         let initial = rect(0.1, 0.2, 0.4, 0.5);
-        let moved = crop_rect(pt(200., 200.), pt(2000., 1000.), initial, image, 16);
+        assert_eq!(crop_edges(pt(200., 200.), image, rect(0., 0., 1., 1.)), 0);
+        assert_eq!(crop_edges(pt(100., 150.), image, initial), L | T);
+        assert_eq!(crop_edges(pt(300., 200.), image, initial), R);
+        let motion = crop_edges(pt(200., 200.), image, initial);
+        assert_eq!(motion, MOVE_SELECTION);
+        let moved = crop_rect(pt(200., 200.), pt(2000., 1000.), initial, image, motion);
         assert_eq!(moved, rect(0.6, 0.5, 0.4, 0.5));
         let created = crop_rect(pt(300., 300.), pt(-20., -100.), initial, image, 0);
         assert_eq!(created, rect(0., 0., 0.5, 0.5));

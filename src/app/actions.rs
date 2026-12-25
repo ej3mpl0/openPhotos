@@ -3,10 +3,9 @@ use crate::{
     clipboard::{self, Pasted},
     common::Apartment,
     files,
-    geometry::rect,
     media::{
         depot::Image,
-        export::{Edit, Source, Target},
+        export::{Edit, Source, Target, same_path},
     },
     shell::Pick,
 };
@@ -36,16 +35,16 @@ impl App {
         self.toast = None;
         self.dirty = true;
     }
-    fn pick(&mut self, c: &Canvas, kind: Pick) {
+    fn pick(&mut self, kind: Pick) {
         match shell::picker(self.hwnd, kind) {
-            Ok(Some(path)) => self.open(c, path),
+            Ok(Some(path)) => self.open(path),
             Ok(None) => {}
             Err(_) => self.toast("Couldn't open the file dialog"),
         }
     }
     fn paste(&mut self, c: &Canvas) {
         match clipboard::paste(self.hwnd) {
-            Ok(Pasted::File(path)) => self.open(c, path),
+            Ok(Pasted::File(path)) => self.open(path),
             Ok(Pasted::Image(pic)) => {
                 let Ok(image) = Image::upload(c, pic) else {
                     self.toast("Couldn't display the image");
@@ -61,7 +60,7 @@ impl App {
                 self.catalog.items.push(item.clone());
                 self.catalog.reselect(&self.prefs.stars, None);
                 self.depot.clear();
-                self.activate(c);
+                self.activate();
                 self.depot.insert(item, image);
             }
             Err(_) => self.toast("Copy an image or file before pasting here"),
@@ -125,19 +124,22 @@ impl App {
                         return;
                     }
                 };
-                if path.as_os_str().eq_ignore_ascii_case(item.path.as_os_str())
-                    || path.exists()
-                        && std::fs::canonicalize(&path).ok()
-                            == std::fs::canonicalize(&item.path).ok()
-                {
-                    self.toast("Choose a different name to keep the original");
-                    return;
-                }
                 Target::Copy(path)
             }
             _ => return,
         };
-        let Ok(source) = self.source(c, &item) else {
+        self.export_image(c, target);
+    }
+
+    pub(crate) fn export_image(&mut self, c: &Canvas, target: Target) {
+        let Some(item) = self.catalog.current() else {
+            return;
+        };
+        if matches!(&target, Target::Copy(path) if same_path(path, &item.path)) {
+            self.toast("Choose a different name to keep the original");
+            return;
+        }
+        let Ok(source) = self.source(c, item) else {
             self.toast("The image isn't ready yet");
             return;
         };
@@ -145,27 +147,51 @@ impl App {
             source,
             target,
             turns: self.view.turns,
-            crop: self.crop,
+            crop: self
+                .photo
+                .as_ref()
+                .and_then(|editor| editor.state.selection()),
+            drawing: self
+                .photo
+                .as_ref()
+                .map(|editor| editor.state.drawing.clone())
+                .unwrap_or_default(),
         };
+        if self.photo.is_some() && matches!(job.target, Target::Copy(_)) {
+            self.popup(Popup::Saving);
+        } else {
+            self.toast(if matches!(job.target, Target::Clipboard) {
+                "Copying…"
+            } else {
+                "Saving…"
+            });
+        }
+        self.start_export(move || {
+            let _apartment = Apartment::init(COINIT_MULTITHREADED)?;
+            job.run()
+        });
+    }
+
+    pub(super) fn start_export(&mut self, work: impl FnOnce() -> Result<Output> + Send + 'static) {
         let wake = self.wake;
         let (send, recv) = mpsc::channel();
         self.editing = Some(recv);
-        self.toast(if action == Action::Copy {
-            "Copying…"
-        } else {
-            "Saving…"
-        });
-        std::thread::Builder::new()
+        if std::thread::Builder::new()
             .name("export".into())
             .spawn(move || {
-                let _apartment = Apartment::init(COINIT_MULTITHREADED);
-                let _ = send.send(job.run());
+                let _ = send.send(work());
                 wake.signal();
             })
-            .expect("export thread");
+            .is_err()
+        {
+            self.editing = None;
+            self.progress = None;
+            self.dismiss();
+            self.toast("Couldn't start the export");
+        }
     }
 
-    pub(super) fn finish_edit(&mut self, c: &Canvas) {
+    pub(super) fn finish_edit(&mut self) {
         let Some(job) = &self.editing else {
             return;
         };
@@ -175,7 +201,23 @@ impl App {
             Err(TryRecvError::Empty) => return,
         };
         self.editing = None;
+        let progress = self.progress.take();
+        let photo_save = self.popup == Some(Popup::Saving) && progress.is_none();
+        if self.popup == Some(Popup::Saving) {
+            self.dismiss();
+        }
         match result {
+            Ok(Output::Saved { path, .. }) if progress.is_some() => {
+                self.trim = None;
+                self.open(path);
+                self.pause_on_ready = true;
+                self.toast("Clip saved");
+            }
+            Ok(Output::Saved { path, .. }) if photo_save => {
+                self.photo = None;
+                self.open(path);
+                self.toast("Edited copy saved");
+            }
             Ok(Output::Clipboard { png, dib }) => {
                 if clipboard::copy_image(self.hwnd, &png, &dib).is_ok() {
                     self.toast("Image copied");
@@ -187,17 +229,22 @@ impl App {
                 if replaced {
                     if self.catalog.current().is_some_and(|i| i.path == path) {
                         self.view = View::default();
-                        self.open(c, path);
+                        self.open(path);
                     }
                     self.toast("Rotation saved");
                 } else {
-                    self.crop = None;
                     self.toast(format!("Copy saved  ·  {}", catalog::name(&path)));
                 }
             }
             Err(err) => {
                 trace(format_args!("export error {:?}", err.code()));
-                self.toast("Couldn't finish the operation. The original is unchanged.");
+                self.toast(if progress.as_ref().is_some_and(|p| p.cancelled()) {
+                    "Export cancelled"
+                } else if progress.is_some() {
+                    "Couldn't save the clip. Check the codec and free disk space."
+                } else {
+                    "Couldn't finish the operation. The original is unchanged."
+                });
             }
         }
     }
@@ -206,6 +253,15 @@ impl App {
         let Some(popup) = self.popup else {
             return;
         };
+        if let Popup::Confirm(Action::CancelEdit | Action::Close) = popup {
+            self.dismiss();
+            if popup == Popup::Confirm(Action::Close) {
+                self.exiting = true;
+            } else {
+                self.leave_editor();
+            }
+            return;
+        }
         if popup == Popup::Confirm(Action::Defaults) {
             self.dismiss();
             if crate::associations::default_apps(self.hwnd).is_err() {
@@ -244,7 +300,7 @@ impl App {
                         self.prefs.renamed(&item.path, &new);
                         self.save_later();
                         let grid = self.mode == Mode::Grid;
-                        self.open(c, new);
+                        self.open(new);
                         if grid {
                             self.grid(c);
                         }
@@ -252,7 +308,7 @@ impl App {
                     }
                     Err(e) => {
                         if self.mode == Mode::View {
-                            self.activate(c);
+                            self.activate();
                         }
                         self.toast(if e.code() == E_INVALIDARG {
                             "Invalid file name"
@@ -281,7 +337,7 @@ impl App {
                             self.compare = None;
                         }
                         if self.mode == Mode::View && self.catalog.len() > 0 {
-                            self.activate(c);
+                            self.activate();
                         } else {
                             self.grid(c);
                         }
@@ -292,7 +348,7 @@ impl App {
                     Err(e) => {
                         trace(format_args!("recycle error {:?}", e.code()));
                         if self.mode == Mode::View {
-                            self.activate(c);
+                            self.activate();
                         }
                         self.toast("Couldn't move this file to the Recycle Bin");
                     }
@@ -322,7 +378,7 @@ impl App {
         self.recent.clear();
         self.save_later();
     }
-    fn undo(&mut self, c: &Canvas) {
+    fn undo(&mut self) {
         let Some(undo) = self.undo.take() else {
             self.toast("No files to restore");
             return;
@@ -337,14 +393,14 @@ impl App {
             self.prefs.stars.insert(undo.item.path.clone());
         }
         if undo.item.path.exists() {
-            self.open(c, undo.item.path);
+            self.open(undo.item.path);
         } else {
             self.refresh_at = Some(after(300));
         }
         self.toast("File restored");
     }
     pub(super) fn zoom(&mut self, c: &Canvas, p: Point, factor: f32, smooth: bool) {
-        if self.crop.is_some() || self.mode != Mode::View {
+        if self.cropping() || self.trim.is_some() || self.mode != Mode::View {
             return;
         }
         let l = self.layout(c);
@@ -358,6 +414,7 @@ impl App {
         let Some(size) = item.and_then(|i| self.size_of(i)) else {
             return;
         };
+        let size = self.photo.as_ref().map_or(size, |e| e.view_size());
         let mut to = self.zoom_motion.take().map_or(self.view, |m| m.to);
         let scale = to.scale(area, size, c.dpi);
         let p = if area.contains(p) { p } else { area.center() };
@@ -403,7 +460,7 @@ impl App {
             self.reveal(c);
         }
     }
-    fn slideshow(&mut self, c: &Canvas) {
+    fn slideshow(&mut self) {
         if self.mode == Mode::Home
             || self.catalog.len() == 0
             || self.catalog.current().is_some_and(Item::virtual_image)
@@ -412,10 +469,9 @@ impl App {
         }
         let start = !self.slideshow;
         if self.mode == Mode::Grid {
-            self.activate(c);
+            self.activate();
         }
         self.slideshow = start;
-        self.crop = None;
         self.compare = None;
         if let Some(v) = &mut self.video {
             v.set_loop(!start && self.prefs.looping);
@@ -440,7 +496,10 @@ impl App {
         {
             self.view = motion.to;
         }
-        if matches!(self.popup, Some(Popup::Menu(_) | Popup::Sort(_))) {
+        if matches!(
+            self.popup,
+            Some(Popup::Menu(_) | Popup::Sort(_) | Popup::Speed)
+        ) {
             self.dismiss();
         }
         if a != Search {
@@ -451,16 +510,28 @@ impl App {
         match a {
             Dismiss => self.dismiss(),
             Confirm => self.confirm(c),
+            CancelEdit => {
+                if self.unsaved_edits() {
+                    self.popup(Popup::Confirm(CancelEdit));
+                } else {
+                    self.leave_editor();
+                }
+            }
+            StopExport => {
+                if let Some(progress) = &self.progress {
+                    progress.cancel();
+                }
+            }
             Close => self.close(),
             Minimize => window::minimize(self.hwnd),
             Maximize => window::maximize(self.hwnd),
             Home => self.home(),
             Favorites => self.favorites(c),
-            Open => self.pick(c, Pick::File),
-            Folder => self.pick(c, Pick::Folder),
+            Open => self.pick(Pick::File),
+            Folder => self.pick(Pick::Folder),
             Recent(i) => {
                 if let Some(file) = self.recent.get(i) {
-                    self.open(c, file.path.clone());
+                    self.open(file.path.clone());
                 }
             }
             Paste => self.paste(c),
@@ -503,13 +574,13 @@ impl App {
             Grid => {
                 if self.mode == Mode::Grid {
                     if current.is_some() {
-                        self.activate(c);
+                        self.activate();
                     }
                 } else if self.mode == Mode::View {
                     self.grid(c);
                 }
             }
-            Select(i) => self.select(c, i),
+            Select(i) => self.select(i),
             Step(delta) => self.step(c, delta),
             Strip => {
                 self.prefs.strip = !self.prefs.strip;
@@ -572,7 +643,7 @@ impl App {
                             self.catalog.rebuild(&self.prefs.stars);
                         }
                         if self.mode == Mode::View && self.catalog.len() > 0 {
-                            self.activate(c);
+                            self.activate();
                         } else {
                             self.grid(c);
                         }
@@ -588,7 +659,7 @@ impl App {
             Compare => {
                 if self.compare.is_some() {
                     self.compare = None;
-                    self.schedule(c);
+                    self.schedule();
                     self.view.fit();
                     self.toast = None;
                 } else if self.can_compare() {
@@ -608,57 +679,18 @@ impl App {
                 self.depot.request_details(Vec::new());
                 self.upgrade_at = Some(after(120));
             }
-            Turn if self.mode == Mode::View => {
-                self.crop = None;
-                self.view.rotate(true);
+            Draw | Crop | Brush(_) | Swatch(_) | ClearInk | Turn | TurnLeft | UndoEdit
+            | RedoEdit | Ratio(_) | SwapRatio | ResetCrop
+                if self.photo.is_some() =>
+            {
+                self.photo_action(a)
+            }
+            Turn | TurnLeft if self.mode == Mode::View => {
+                self.view.rotate(a == Turn);
                 self.depot.request_details(Vec::new());
                 self.upgrade_at = Some(after(125));
             }
-            Crop if self.can_crop() => {
-                self.toast = None;
-                self.view.fit();
-                self.slideshow = false;
-                self.slide_timer();
-                self.depot.request_details(Vec::new());
-                self.upgrade_at = Some(after(125));
-                self.aspect = Aspect::Free;
-                let size = self.current_size().unwrap().turned(self.view.turns);
-                self.vertical = size.h > size.w;
-                self.crop = Some(rect(0.1, 0.1, 0.8, 0.8));
-                self.controls = true;
-                self.hide_at = None;
-            }
-            Ratio(_) | SwapRatio | ResetCrop if self.crop.is_some() => {
-                let Some(size) = self.current_size().map(|s| s.turned(self.view.turns)) else {
-                    return;
-                };
-                let vertical = if a == SwapRatio {
-                    !self.vertical
-                } else {
-                    self.vertical
-                };
-                let aspect = match a {
-                    Ratio(aspect) => aspect,
-                    ResetCrop => Aspect::Free,
-                    _ => self.aspect,
-                };
-                if aspect.available(size, vertical) {
-                    if a == ResetCrop {
-                        self.crop = Some(rect(0., 0., 1., 1.));
-                    } else if aspect != Aspect::Free {
-                        self.crop = Some(aspect.centered(size, vertical));
-                    }
-                    self.aspect = aspect;
-                    self.vertical = vertical;
-                } else {
-                    self.toast("The image is too small for this aspect ratio");
-                }
-            }
-            CancelCrop => {
-                self.crop = None;
-                self.activity();
-                self.upgrade_at = Some(after(110));
-            }
+            PhotoEdit | Crop => self.start_photo_edit(a == Crop),
             Backdrop => {
                 self.prefs.backdrop = self.prefs.backdrop.next();
                 self.save_later();
@@ -710,8 +742,8 @@ impl App {
             }
             Trash if local.is_some() => self.popup(Popup::Confirm(Trash)),
             Wallpaper if local.is_some_and(|i| !i.video) => self.popup(Popup::Confirm(Wallpaper)),
-            Undo => self.undo(c),
-            Slide => self.slideshow(c),
+            Undo => self.undo(),
+            Slide => self.slideshow(),
             Interval(delta) => {
                 self.prefs.interval = (self.prefs.interval as i32 + delta).clamp(1, 60) as u32;
                 if self.slideshow {
@@ -724,20 +756,18 @@ impl App {
                 || self.video.as_ref().is_some_and(|v| v.frame().is_none()) =>
             {
                 self.pause_on_ready = !self.pause_on_ready;
-            }
-            Play => {
-                if let Some(v) = &mut self.video {
-                    if v.toggle().is_err() {
-                        self.toast("Couldn't change playback");
-                    } else {
-                        trace(format_args!(
-                            "playing={} position={:.2}",
-                            v.playing(),
-                            v.position()
-                        ));
-                    }
+                if let Some(video) = &self.video {
+                    let mut audio = self.prefs.audio;
+                    audio.muted |=
+                        self.pause_on_ready || self.trim.as_ref().is_some_and(|t| !t.audio);
+                    video.audio(audio);
                 }
             }
+            Play => self.play(),
+            Skip(delta) => self.seek_by(delta as f64),
+            Trim => self.start_trim(),
+            ResetTrim | MarkEdge(_) | KeepAudio | Nudge(_, _) => self.trim_action(a),
+            SaveClip => self.save_clip(),
             Mute => {
                 let audio = &mut self.prefs.audio;
                 audio.muted = !audio.muted;
@@ -758,22 +788,30 @@ impl App {
             }
             Speed => {
                 if let Some(v) = &self.video {
-                    let rates = [0.5, 0.75, 1., 1.25, 1.5, 1.75, 2.];
-                    let speed = rates
-                        .into_iter()
-                        .find(|r| *r > v.speed() + 0.001)
-                        .unwrap_or(0.5);
-                    if v.set_speed(speed).is_err() {
-                        self.toast("This playback speed isn't available");
-                    }
+                    let current = (v.speed() * 100.).round() as u16;
+                    self.popup(Popup::Speed);
+                    self.focus = Some(Rate(current));
+                }
+            }
+            Rate(percent) if RATES.contains(&percent) => {
+                if let Some(v) = &self.video
+                    && v.set_speed(percent as f64 / 100.).is_err()
+                {
+                    self.toast("This playback speed isn't available");
                 }
             }
             _ => {}
         }
     }
+    fn unsaved_edits(&self) -> bool {
+        self.photo.as_ref().is_some_and(|e| e.modified())
+            || self.trim.as_ref().is_some_and(Trimmer::modified)
+    }
     pub(super) fn close(&mut self) {
         if self.editing.is_some() {
             self.toast("Wait for the operation to finish before closing");
+        } else if self.unsaved_edits() {
+            self.popup(Popup::Confirm(Action::Close));
         } else {
             self.exiting = true;
         }

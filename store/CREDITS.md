@@ -26,7 +26,7 @@ The photos were listed as free to use under the [Unsplash License](https://unspl
 | Vernazza | [Charles-Albert Clarysse](https://unsplash.com/photos/picturesque-coastal-town-in-the-italian-riviera-LZT90C8ju0s) |
 | Rolling Waves | [Hameen Reynolds](https://unsplash.com/photos/aerial-view-of-waves-crashing-on-a-sandy-beach-zWFa7mlQAYk) |
 
-The sample MP4 “South Iceland” is a 1920 × 1080 slideshow of four of these images. The frame in the video player screenshot is a photograph by Joss Broward.
+The sample MP4 “South Iceland” is a 1920 × 1080 slideshow of four of these images. The player shows “Waterfall at Dusk” by Joss Broward. The speed menu appears over “Iceland” by Will, and the trim editor shows “Black Sand” by NIR HIMI.
 
 ## Design
 

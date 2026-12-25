@@ -127,7 +127,7 @@ impl Ui<'_> {
         self.card(r);
         r
     }
-    fn card(&self, r: Rect) {
+    pub(super) fn card(&self, r: Rect) {
         let c = self.c;
         for i in [8., 5., 2.] {
             c.block(
@@ -160,6 +160,57 @@ impl Ui<'_> {
 
     pub(super) fn panel(&mut self, popup: &Popup) {
         match popup {
+            Popup::Speed => self.speed_menu(),
+            Popup::Saving => {
+                if self.app.progress.is_none() {
+                    let r = self.backdrop_panel(290., 88.);
+                    self.c.text(r, "Saving photo…", 16., Medium, Center, INK);
+                    return;
+                }
+                let r = self.backdrop_panel(406., 163.);
+                let Some(progress) = &self.app.progress else {
+                    return;
+                };
+                let pct = progress.percent();
+                let label = if progress.cancelled() {
+                    "Cancelling…"
+                } else {
+                    "Saving clip"
+                };
+                self.c.text(
+                    rect(r.x + 23., r.y + 14., 240., 35.),
+                    label,
+                    18.,
+                    Display,
+                    Left,
+                    INK,
+                );
+                self.c.text(
+                    rect(r.right() - 115., r.y + 14., 90., 35.),
+                    &format!("{pct}%"),
+                    15.,
+                    Mono,
+                    Right,
+                    SOFT,
+                );
+                let bar = rect(r.x + 24., r.y + 68., r.w - 48., 5.);
+                self.c.block(bar, 2.5, HOVER);
+                self.c.block(
+                    rect(bar.x, bar.y, bar.w * pct as f32 / 100., 5.),
+                    2.5,
+                    ACCENT,
+                );
+                if !progress.cancelled() {
+                    self.label_button(
+                        rect(r.right() - 139., r.bottom() - 58., 116., 36.),
+                        Action::StopExport,
+                        None,
+                        "Cancel",
+                        false,
+                        "Esc",
+                    );
+                }
+            }
             Popup::Menu(p) => self.menu(*p, false),
             Popup::Sort(p) => self.menu(*p, true),
             Popup::Help => self.help(),
@@ -176,6 +227,11 @@ impl Ui<'_> {
             }
             Popup::Confirm(a) => {
                 let (title, sub, label) = match a {
+                    Action::CancelEdit | Action::Close => (
+                        "Discard changes?",
+                        "Your edits will be lost. The original will stay intact.",
+                        "Discard",
+                    ),
                     Action::Trash => (
                         "Move to Recycle Bin",
                         "Press Ctrl+Z to restore it.",
@@ -286,12 +342,14 @@ impl Ui<'_> {
             if !cat.collection {
                 entries.push((Favorites, Some(Icon::Heart), "All favorites", "Ctrl+L"));
             }
-            if app.crop.is_some() {
-                entries.push((Copy, Some(Icon::Copy), "Copy selection", "Ctrl+C"));
-                entries.push((Export, Some(Icon::Export), "Save a copy", "Enter"));
-                entries.push((CancelCrop, Some(Icon::Close), "Cancel crop", "Esc"));
-            } else if let Some(item) = cat.current() {
+            if let Some(item) = cat.current() {
                 let viewing = app.mode == Mode::View;
+                if viewing && item.video && s.w < 735. {
+                    entries.push((Grid, Some(Icon::Gallery), "Gallery", "G"));
+                    if cat.len() > 1 && s.h >= 500. && !app.fullscreen {
+                        entries.push((Strip, Some(Icon::Film), "Filmstrip", "T"));
+                    }
+                }
                 if viewing && app.current_size().is_some() {
                     entries.push((
                         Copy,
@@ -303,11 +361,24 @@ impl Ui<'_> {
                         },
                         "Ctrl+C",
                     ));
-                    entries.push((Export, Some(Icon::Export), "Save a copy", "Ctrl+Shift+S"));
+                    entries.push((
+                        Export,
+                        Some(Icon::Export),
+                        if item.video {
+                            "Save frame"
+                        } else {
+                            "Save a copy"
+                        },
+                        "Ctrl+Shift+S",
+                    ));
+                    if app.can_trim() {
+                        entries.push((Trim, Some(Icon::Trim), "Trim video", "Ctrl+E"));
+                    }
                     if app.can_rotate_save() {
                         entries.push((Save, Some(Icon::Rotate), "Save rotation", "Ctrl+S"));
                     }
                     if app.can_crop() {
+                        entries.push((PhotoEdit, Some(Icon::Edit), "Edit photo", "Ctrl+E"));
                         entries.push((Crop, Some(Icon::Crop), "Crop", "X"));
                     }
                     if app.can_compare() || app.compare.is_some() {
@@ -517,42 +588,101 @@ impl Ui<'_> {
     }
 
     fn help(&mut self) {
-        let r = self.backdrop_panel(782., 558.);
-        self.heading(r, "Keyboard shortcuts");
-        let groups = [
+        if self.app.photo.is_some() {
+            return self.shortcuts(
+                "Edit photo",
+                [
+                    &[
+                        ("Draw / crop", "D  /  X"),
+                        ("Pen", "B"),
+                        ("Highlighter", "M"),
+                        ("Arrow", "A"),
+                        ("Erase a stroke", "E"),
+                        ("Pan", "H"),
+                        ("Zoom", "+  −"),
+                        ("Fit to window", "F"),
+                        ("Rotate in Draw", "R  /  Shift+R"),
+                    ],
+                    &[
+                        ("Crop ratios", "1 – 5"),
+                        ("Swap ratio", "R"),
+                        ("Reset crop", "0"),
+                        ("Undo", "Ctrl+Z"),
+                        ("Redo", "Ctrl+Y"),
+                        ("Copy edited image", "Ctrl+C"),
+                        ("Save a copy", "Ctrl+S"),
+                        ("Move focus", "Tab"),
+                        ("Leave editor", "Esc"),
+                    ],
+                ],
+            );
+        }
+        if self.app.trim.is_some() {
+            return self.shortcuts(
+                "Trim video",
+                [
+                    &[
+                        ("Preview / pause", "Space"),
+                        ("Set start", "I"),
+                        ("Set end", "O"),
+                        ("Adjust by 0.1 s", "←  →"),
+                        ("Skip 5 seconds", "Ctrl+←  →"),
+                    ],
+                    &[
+                        ("Move focus", "Tab"),
+                        ("Reset selection", "0"),
+                        ("Save MP4 copy", "Ctrl+S"),
+                        ("Cancel export", "Esc"),
+                        ("Leave editor", "Esc"),
+                    ],
+                ],
+            );
+        }
+        self.shortcuts(
+            "Keyboard shortcuts",
             [
-                ("Open file", "Ctrl+O"),
-                ("Open folder", "Ctrl+Shift+O"),
-                ("Paste", "Ctrl+V"),
-                ("Previous / next", "←  →"),
-                ("First / last", "Home  End"),
-                ("Gallery", "G"),
-                ("Search", "Ctrl+F"),
-                ("Filmstrip", "T"),
-                ("Favorite", "A"),
-                ("Compare", "C"),
-                ("File info", "I"),
-                ("Slideshow", "F5"),
-                ("Full screen", "F11"),
+                &[
+                    ("Open file", "Ctrl+O"),
+                    ("Open folder", "Ctrl+Shift+O"),
+                    ("Paste", "Ctrl+V"),
+                    ("Previous / next", "←  →"),
+                    ("First / last", "Home  End"),
+                    ("Gallery", "G"),
+                    ("Search", "Ctrl+F"),
+                    ("Filmstrip", "T"),
+                    ("Favorite", "A"),
+                    ("All favorites", "Ctrl+L"),
+                    ("Compare", "C"),
+                    ("File info", "I"),
+                    ("Slideshow", "F5"),
+                    ("Full screen", "F11"),
+                ],
+                &[
+                    ("Zoom", "+  −"),
+                    ("Fit / actual size", "F  /  1"),
+                    ("Rotate", "R  /  Shift+R"),
+                    ("Edit photo / video", "Ctrl+E"),
+                    ("Crop / trim", "X"),
+                    ("Save a copy", "Ctrl+Shift+S"),
+                    ("Copy image", "Ctrl+C"),
+                    ("Rename", "F2"),
+                    ("Delete / restore", "Del  /  Ctrl+Z"),
+                    ("Play / pause", "Space"),
+                    ("Skip 5 seconds", "Ctrl+←  →"),
+                    ("Volume", "Ctrl+↑  ↓"),
+                    ("Mute / loop", "M  /  L"),
+                    ("Speed / reset", "V  /  Shift+V"),
+                ],
             ],
-            [
-                ("Zoom", "+  −"),
-                ("Fit / actual size", "F  /  1"),
-                ("Rotate", "R  /  Shift+R"),
-                ("Crop", "X"),
-                ("Save a copy", "Ctrl+Shift+S"),
-                ("Copy image", "Ctrl+C"),
-                ("Rename", "F2"),
-                ("Delete / restore", "Del  /  Ctrl+Z"),
-                ("Play / pause", "Space"),
-                ("Skip 5 seconds", "Ctrl+←  →"),
-                ("Volume", "Ctrl+↑  ↓"),
-                ("Mute", "M"),
-                ("Speed / loop", "V  /  L"),
-            ],
-        ];
+        );
+    }
+
+    fn shortcuts(&mut self, heading: &str, groups: [&[(&str, &str)]; 2]) {
+        let rows = groups[0].len().max(groups[1].len()) as f32;
+        let r = self.backdrop_panel(782., 82. + rows * 34.);
+        self.heading(r, heading);
         let col = (r.w - 68.) / 2.;
-        let row = (r.h - 82.) / 13.;
+        let row = (r.h - 82.) / rows;
         for (j, group) in groups.iter().enumerate() {
             for (i, (label, key)) in group.iter().enumerate() {
                 let b = rect(
@@ -570,7 +700,8 @@ impl Ui<'_> {
                     Left,
                     SOFT,
                 );
-                self.keycap(rect(b.right() - w, b.cy() - 10., w, 20.), key);
+                let h = (row - 2.).min(20.);
+                self.keycap(rect(b.right() - w, b.cy() - h / 2., w, h), key);
             }
         }
     }

@@ -72,6 +72,8 @@ thread_local! {
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static CHROME: RefCell<Chrome> = RefCell::default();
     static CURSOR: Cell<PCWSTR> = const { Cell::new(IDC_ARROW) };
+    static ON_RESIZE_BORDER: Cell<bool> = const { Cell::new(false) };
+    static RELEASING_CAPTURE: Cell<bool> = const { Cell::new(false) };
     static TRACKING: Cell<bool> = const { Cell::new(false) };
     static SIZING: Cell<bool> = const { Cell::new(false) };
 }
@@ -418,12 +420,23 @@ pub fn capture(hwnd: HWND, on: bool) {
         if on {
             SetCapture(hwnd);
         } else if GetCapture() == hwnd {
+            // ReleaseCapture sends WM_CAPTURECHANGED synchronously. A queued
+            // cancellation here could erase the next press in the same batch.
+            RELEASING_CAPTURE.set(true);
             let _ = ReleaseCapture();
+            RELEASING_CAPTURE.set(false);
         }
     }
 }
 pub fn cursor(id: PCWSTR) {
     CURSOR.set(id);
+    // A client move can be consumed after WM_SETCURSOR has already switched
+    // to the native sizing cursor. Don't let that queued move reset it.
+    if !ON_RESIZE_BORDER.get() {
+        set_cursor(id);
+    }
+}
+fn set_cursor(id: PCWSTR) {
     unsafe {
         SetCursor(LoadCursorW(None, id).ok());
     }
@@ -460,27 +473,63 @@ fn point(hwnd: HWND, p: LPARAM, screen: bool) -> Point {
     pt(xy.x as f32 / scale, xy.y as f32 / scale)
 }
 
+// A custom title bar covers the normal Win32 frame. Reserve a strip in
+// logical pixels on each side and a larger grip at each rounded corner.
+fn resize_hit(p: Point, w: f32, h: f32) -> Option<u32> {
+    const EDGE: f32 = 9.;
+    const CORNER: f32 = 16.;
+    let left = p.x < CORNER;
+    let right = p.x >= w - CORNER;
+    let top = p.y < CORNER;
+    let bottom = p.y >= h - CORNER;
+    match (left, right, top, bottom) {
+        (true, _, true, _) => Some(HTTOPLEFT),
+        (_, true, true, _) => Some(HTTOPRIGHT),
+        (true, _, _, true) => Some(HTBOTTOMLEFT),
+        (_, true, _, true) => Some(HTBOTTOMRIGHT),
+        _ if p.x < EDGE => Some(HTLEFT),
+        _ if p.x >= w - EDGE => Some(HTRIGHT),
+        _ if p.y < EDGE => Some(HTTOP),
+        _ if p.y >= h - EDGE => Some(HTBOTTOM),
+        _ => None,
+    }
+}
+
+fn resize_cursor(hit: u32) -> Option<PCWSTR> {
+    match hit {
+        HTLEFT | HTRIGHT => Some(IDC_SIZEWE),
+        HTTOP | HTBOTTOM => Some(IDC_SIZENS),
+        HTTOPLEFT | HTBOTTOMRIGHT => Some(IDC_SIZENWSE),
+        HTTOPRIGHT | HTBOTTOMLEFT => Some(IDC_SIZENESW),
+        _ => None,
+    }
+}
+
+fn select_cursor(hit: u32) -> bool {
+    let edge = resize_cursor(hit);
+    if !ON_RESIZE_BORDER.replace(edge.is_some()) && edge.is_some() {
+        emit(Event::Leave);
+    }
+    if let Some(id) = edge {
+        set_cursor(id);
+    } else if hit == HTCLIENT {
+        set_cursor(CURSOR.get());
+    } else {
+        return false;
+    }
+    true
+}
+
 fn hit_test(hwnd: HWND, p: Point) -> u32 {
     CHROME.with_borrow(|c| {
         if c.fullscreen {
             return HTCLIENT;
         }
-        let size = size(hwnd);
-        let scale = dpi(hwnd);
-        let w = size.w as f32 / scale;
-        let h = size.h as f32 / scale;
         if !zoomed(hwnd) {
-            let (left, right, top, bottom) = (p.x < 6., p.x >= w - 6., p.y < 5., p.y >= h - 6.);
-            match (left, right, top, bottom) {
-                (true, _, true, _) => return HTTOPLEFT,
-                (_, true, true, _) => return HTTOPRIGHT,
-                (true, _, _, true) => return HTBOTTOMLEFT,
-                (_, true, _, true) => return HTBOTTOMRIGHT,
-                (true, _, _, _) => return HTLEFT,
-                (_, true, _, _) => return HTRIGHT,
-                (_, _, true, _) => return HTTOP,
-                (_, _, _, true) => return HTBOTTOM,
-                _ => {}
+            let size = size(hwnd);
+            let scale = dpi(hwnd);
+            if let Some(hit) = resize_hit(p, size.w as f32 / scale, size.h as f32 / scale) {
+                return hit;
             }
         }
         if c.maximize.contains(p) {
@@ -507,7 +556,9 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             }
             WM_NCHITTEST => return LRESULT(hit_test(hwnd,point(hwnd,lp,true)) as isize),
             WM_NCMOUSEMOVE => {
-                emit(Event::Move(point(hwnd,lp,true)));
+                if resize_cursor(wp.0 as u32).is_none() {
+                    emit(Event::Move(point(hwnd,lp,true)));
+                }
                 return DefWindowProcW(hwnd,msg,wp,lp);
             }
             WM_NCLBUTTONDOWN if wp.0==HTMAXBUTTON as usize => maximize(hwnd),
@@ -516,10 +567,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 let scale = dpi(hwnd);
                 info.ptMinTrackSize = POINT { x:(550.*scale) as i32,y:(385.*scale) as i32 };
             }
-            WM_SETCURSOR if lp.0 as u16 == HTCLIENT as u16 => {
-                SetCursor(LoadCursorW(None,CURSOR.get()).ok());
-                return LRESULT(1);
-            }
+            WM_SETCURSOR if select_cursor(lp.0 as u16 as u32) => return LRESULT(1),
             WM_ERASEBKGND => return LRESULT(1),
             WM_DWMCOMPOSITIONCHANGED => set_frame(hwnd, CHROME.with_borrow(|c| c.fullscreen)),
             WM_PAINT => { let _ = ValidateRect(Some(hwnd),None); emit(Event::Paint); }
@@ -539,7 +587,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             WM_DESTROY => PostQuitMessage(0),
             WM_SETFOCUS => emit(Event::Activate),
             WM_KILLFOCUS => emit(Event::LostFocus),
-            WM_CAPTURECHANGED => emit(Event::CancelDrag),
+            WM_CAPTURECHANGED if !RELEASING_CAPTURE.get() => emit(Event::CancelDrag),
             WM_MOUSEMOVE => {
                 if !TRACKING.replace(true) {
                     let mut track = TRACKMOUSEEVENT { cbSize:size_of::<TRACKMOUSEEVENT>() as u32,
@@ -608,6 +656,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn resize_edges_and_corners_leave_controls_reachable() {
+        for (w, h) in [(550., 385.), (1260., 840.)] {
+            for (x, y, hit, cursor) in [
+                (8., h / 2., HTLEFT, IDC_SIZEWE),
+                (w - 8., h / 2., HTRIGHT, IDC_SIZEWE),
+                (w / 2., 8., HTTOP, IDC_SIZENS),
+                (w / 2., h - 8., HTBOTTOM, IDC_SIZENS),
+                (14., 14., HTTOPLEFT, IDC_SIZENWSE),
+                (w - 14., 14., HTTOPRIGHT, IDC_SIZENESW),
+                (14., h - 14., HTBOTTOMLEFT, IDC_SIZENESW),
+                (w - 14., h - 14., HTBOTTOMRIGHT, IDC_SIZENWSE),
+            ] {
+                assert_eq!(resize_hit(pt(x, y), w, h), Some(hit));
+                assert_eq!(resize_cursor(hit), Some(cursor));
+            }
+            for p in [
+                pt(24., 26.),
+                pt(w - 23., 26.),
+                pt(w - 28., h - 24.),
+                pt(w / 2., 26.),
+            ] {
+                assert_eq!(resize_hit(p, w, h), None);
+            }
+        }
+    }
+
+    #[test]
     #[ignore = "Checks the native frame on a hidden desktop window"]
     fn native_window_corners() {
         let hwnd = create().unwrap();
@@ -648,6 +723,16 @@ mod tests {
         ] {
             assert_eq!(hit_test(hwnd, pt(x, y)), expected);
         }
+        // Our own button-up must not cancel an already queued second click.
+        // Losing capture to the OS must still cancel an unfinished gesture.
+        while next().is_some() {}
+        capture(hwnd, true);
+        assert_eq!(unsafe { GetCapture() }, hwnd);
+        capture(hwnd, false);
+        assert!(!std::iter::from_fn(next).any(|e| matches!(e, Event::CancelDrag)));
+        capture(hwnd, true);
+        unsafe { ReleaseCapture().unwrap() };
+        assert!(std::iter::from_fn(next).any(|e| matches!(e, Event::CancelDrag)));
         close(hwnd);
     }
 }

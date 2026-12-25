@@ -1,7 +1,11 @@
 mod actions;
 mod crop;
 mod input;
+mod photo;
+mod playback;
 pub use crop::Aspect;
+pub use photo::{PALETTE, PhotoEditor};
+pub use playback::{RATES, Trimmer};
 
 use crate::{
     catalog::{self, Catalog, Item, Scan, Watch},
@@ -14,6 +18,7 @@ use crate::{
         depot::{Depot, Texture},
         export::Output,
         image::{Quality, Region, Request},
+        trim::{Previews, Progress},
         video::Player,
     },
     preferences::Preferences,
@@ -26,7 +31,7 @@ use input::{Drag, TextInput};
 use std::{
     io,
     path::PathBuf,
-    sync::mpsc::Receiver,
+    sync::{Arc, mpsc::Receiver},
     time::{Duration, Instant},
 };
 use windows::{
@@ -45,6 +50,8 @@ pub enum Mode {
 pub enum Popup {
     Menu(Point),
     Sort(Point),
+    Speed,
+    Saving,
     Help,
     Settings,
     Confirm(Action),
@@ -73,17 +80,19 @@ pub struct App {
     pub recent: Vec<Item>,
     pub artwork: Option<[Bitmap; 2]>,
     pub video: Option<Player>,
+    pub trim: Option<Trimmer>,
+    previews: Option<Box<Previews>>,
+    pub progress: Option<Arc<Progress>>,
+    last_progress: u8,
+    deferred_scan: bool,
     pause_on_ready: bool,
     resume_video: bool,
     minimized: bool,
-    video_click: bool,
     pub animation: Option<Animation>,
     pub view: View,
     zoom_motion: Option<ZoomMotion>,
     pub compare: Option<Item>,
-    pub crop: Option<Rect>,
-    pub aspect: Aspect,
-    pub vertical: bool,
+    pub photo: Option<Box<PhotoEditor>>,
     pub info: bool,
     pub info_scroll: f32,
     pub metadata: Properties,
@@ -147,16 +156,18 @@ impl App {
             recent: Vec::new(),
             artwork: None,
             video: None,
+            trim: None,
+            previews: None,
+            progress: None,
+            last_progress: 0,
+            deferred_scan: false,
             animation: None,
             view: View::default(),
             pause_on_ready: false,
             resume_video: false,
             minimized: false,
-            video_click: false,
             compare: None,
-            crop: None,
-            aspect: Aspect::Free,
-            vertical: false,
+            photo: None,
             zoom_motion: None,
             info: false,
             info_scroll: 0.,
@@ -242,18 +253,27 @@ impl App {
     pub fn current_size(&self) -> Option<Size> {
         self.size_of(self.catalog.current()?)
     }
+    pub fn in_editor(&self) -> bool {
+        self.photo.is_some() || self.trim.is_some()
+    }
     pub fn can_crop(&self) -> bool {
         self.mode == Mode::View
-            && self.crop.is_none()
+            && !self.in_editor()
             && self.compare.is_none()
-            && self.catalog.current().is_some_and(|i| !i.video)
-            && self.current_size().is_some()
+            && self.catalog.current().is_some_and(|i| {
+                !i.video
+                    && self
+                        .depot
+                        .photos
+                        .get(i)
+                        .is_some_and(|photo| !photo.animated)
+            })
             && self.animation.is_none()
     }
     pub fn can_rotate_save(&self) -> bool {
         self.view.turns != 0
             && self.mode == Mode::View
-            && self.crop.is_none()
+            && !self.in_editor()
             && self.catalog.current().is_some_and(|i| {
                 matches!(
                     i.ext().as_str(),
@@ -263,7 +283,7 @@ impl App {
     }
     pub fn can_compare(&self) -> bool {
         self.mode == Mode::View
-            && self.crop.is_none()
+            && !self.in_editor()
             && self.catalog.current().is_some_and(|i| !i.video)
             && (0..self.catalog.len())
                 .any(|n| n != self.catalog.index && self.catalog.at(n).is_some_and(|i| !i.video))
@@ -292,7 +312,7 @@ impl App {
     fn reveal_controls(&mut self) {
         self.dirty |= !self.controls || self.show_tip;
         self.controls = true;
-        self.hide_at = if self.mode == Mode::View && self.fullscreen && self.crop.is_none() {
+        self.hide_at = if self.mode == Mode::View && self.fullscreen && !self.in_editor() {
             Some(after(2100))
         } else {
             None
@@ -320,7 +340,13 @@ impl App {
         if self.watcher.as_ref().is_some_and(|w| !w.reset()) {
             self.watcher = None;
         }
-        self.refresh_at = Some(after(160));
+        if self.in_editor() {
+            // The encoder writes a staging file in the same folder. Coalesce
+            // those notifications while the current item must stay pinned.
+            self.deferred_scan = true;
+        } else {
+            self.refresh_at = Some(after(160));
+        }
     }
     fn scan_folder(&mut self) {
         self.refresh_at = None;
@@ -348,6 +374,8 @@ impl App {
         window::title(self.hwnd, &title);
     }
     fn reset(&mut self) {
+        self.trim = None;
+        self.deferred_scan = false;
         self.zoom_motion = None;
         self.artwork = None;
         self.video = None;
@@ -356,7 +384,7 @@ impl App {
         self.info_scroll = 0.;
         self.metadata.clear();
         self.view = View::default();
-        self.crop = None;
+        self.photo = None;
         self.compare = None;
         self.catalog = Catalog::default();
         self.watcher = None;
@@ -397,7 +425,11 @@ impl App {
         self.grid(c);
         self.scan_folder();
     }
-    pub fn open(&mut self, c: &Canvas, path: PathBuf) {
+    pub fn open(&mut self, path: PathBuf) {
+        if self.in_editor() {
+            self.toast("Save or cancel your edits before opening another file");
+            return;
+        }
         let path = std::path::absolute(&path).unwrap_or(path);
         if !path.exists() {
             self.toast("This file or folder is no longer available");
@@ -431,7 +463,7 @@ impl App {
             self.mode = Mode::View;
             self.catalog.items.push(Item::file(path));
             self.catalog.reselect(&self.prefs.stars, None);
-            self.activate(c);
+            self.activate();
         }
         self.activity();
     }
@@ -474,16 +506,16 @@ impl App {
             if self.catalog.len() == 0 {
                 self.grid(c);
             } else if changed {
-                self.activate(c);
+                self.activate();
             } else {
-                self.schedule(c);
+                self.schedule();
             }
         } else {
             self.scroll = self.scroll.min(self.layout(c).grid.max_scroll());
         }
         self.dirty = true;
     }
-    fn schedule(&mut self, c: &Canvas) {
+    fn schedule(&mut self) {
         let mut focus = Vec::new();
         let mut neighbors = Vec::new();
         if self.mode == Mode::View {
@@ -503,7 +535,7 @@ impl App {
                 }
             }
         }
-        let edge = ((c.area().w.max(c.area().h) * c.dpi * 1.12) as u32).max(1440);
+        let edge = ((window::size(self.hwnd).edge() as f32 * 1.12) as u32).max(1440);
         self.depot.select(focus, neighbors, edge);
     }
     fn metadata(&mut self) {
@@ -516,10 +548,9 @@ impl App {
                 .cloned(),
         );
     }
-    fn activate(&mut self, c: &Canvas) {
+    fn activate(&mut self) {
         self.zoom_motion = None;
         self.video = None;
-        self.video_click = false;
         self.pause_on_ready = false;
         self.resume_video = false;
         self.animation = None;
@@ -530,12 +561,12 @@ impl App {
         self.ready_logged = false;
         self.mode = Mode::View;
         self.search = false;
-        self.crop = None;
+        self.photo = None;
         if self.compare.is_none() {
             self.view = View::default();
         }
         self.title();
-        self.schedule(c);
+        self.schedule();
         self.metadata();
         let Some(file) = self.catalog.current().cloned() else {
             return;
@@ -557,12 +588,16 @@ impl App {
         let Some(file) = self.catalog.current() else {
             return;
         };
+        let mut audio = self.prefs.audio;
+        // A saved clip and a recovered trim session open paused. Keep the
+        // first frame silent until the media engine has finished opening.
+        audio.muted |= self.pause_on_ready;
         match Player::open(
             &file.path,
             c,
             self.wake,
-            self.prefs.audio,
-            self.prefs.looping && !self.slideshow,
+            audio,
+            self.prefs.looping && !self.slideshow && self.trim.is_none(),
         ) {
             Ok(v) => self.video = Some(v),
             Err(e) => {
@@ -573,6 +608,10 @@ impl App {
         self.dirty = true;
     }
     fn video_error(&mut self) {
+        self.trim = None;
+        if self.popup == Some(Popup::Speed) {
+            self.dismiss();
+        }
         self.video = None;
         self.error = Some("The file may be damaged or Windows may need a codec.".into());
         self.slide_timer();
@@ -607,11 +646,11 @@ impl App {
         self.animation = None;
         self.compare = None;
         self.error = None;
-        self.crop = None;
+        self.photo = None;
         self.popup = None;
         self.hint_at = None;
         self.upgrade_at = None;
-        self.schedule(c);
+        self.schedule();
         self.title();
         self.reveal(c);
         self.activity();
@@ -620,7 +659,7 @@ impl App {
         self.scroll = self.layout(c).grid.reveal(self.catalog.index, self.scroll);
         self.dirty = true;
     }
-    fn select(&mut self, c: &Canvas, index: usize) {
+    fn select(&mut self, index: usize) {
         if index >= self.catalog.len() {
             return;
         }
@@ -638,7 +677,7 @@ impl App {
         self.toast = None;
         self.direction = if index >= self.catalog.index { 1 } else { -1 };
         self.catalog.index = index;
-        self.activate(c);
+        self.activate();
     }
     fn step(&mut self, c: &Canvas, delta: isize) {
         let n = self.catalog.len();
@@ -662,7 +701,7 @@ impl App {
                 self.catalog.index = at;
                 self.reveal(c);
             } else {
-                self.select(c, at);
+                self.select(at);
             }
             return;
         }
@@ -691,10 +730,15 @@ impl App {
             {
                 continue;
             }
-            let scale = self.view.scale(area, image.original, c.dpi);
+            let (dest, selection) = self.placement(area, image.original, c.dpi);
+            let scale = dest.w * c.dpi / image.original.turned(self.view.turns).w as f32;
             if scale * image.original.edge() as f32 > image.size.edge() as f32 * 1.035 {
-                let dest = self.view.bounds(area, image.original, c.dpi);
-                let region = Region::visible(area, dest, image.original, self.view.turns);
+                let region = Region::visible(
+                    area.intersect(selection),
+                    dest,
+                    image.original,
+                    self.view.turns,
+                );
                 let edge = ((region.size.edge() as f32 * scale * 1.12).ceil() as u32)
                     .min(region.size.edge());
                 requests.push(Request {
@@ -722,7 +766,7 @@ impl App {
             {
                 let _ = v.toggle();
             }
-            self.schedule(c);
+            self.schedule();
             self.dirty = true;
         }
         self.slide_timer();
@@ -741,17 +785,38 @@ impl App {
     }
     pub fn device_lost(&mut self) {
         self.artwork = None;
+        self.pressed = None;
+        self.drag = None;
+        if let Some(editor) = &mut self.photo {
+            editor.finish_drag();
+            editor.cache = Default::default();
+        }
+        if let Some(trim) = &mut self.trim {
+            trim.frames.clear();
+            if let Some(v) = &self.video {
+                trim.restore_position = Some(v.position());
+            }
+        }
         self.video = None;
         self.animation = None;
         self.depot.clear();
     }
-    pub fn restore(&mut self, c: &Canvas) {
+    pub fn restore(&mut self) {
         if self.mode == Mode::View && self.catalog.current().is_some_and(Item::virtual_image) {
             self.home();
             self.toast("Paste the image from the clipboard again");
+        } else if self.in_editor() {
+            // Only textures belong to the lost device. Keep strokes, history,
+            // crop, selection and the original view until the user finishes.
+            self.schedule();
+            self.upgrade_at = Some(after(110));
+            if self.trim.is_some() {
+                self.pause_on_ready = true;
+                self.request_previews();
+            }
         } else if self.mode == Mode::View {
             let pause = self.pause_on_ready;
-            self.activate(c);
+            self.activate();
             self.pause_on_ready = pause;
         }
         self.dirty = true;
@@ -803,6 +868,9 @@ impl App {
                 motion.next = now + Duration::from_millis(12);
             }
         }
+        if !self.in_editor() && std::mem::take(&mut self.deferred_scan) {
+            self.refresh_at = Some(now);
+        }
         if due(self.refresh_at) {
             self.scan_folder();
         }
@@ -811,6 +879,7 @@ impl App {
         {
             self.scanning = false;
             match result {
+                _ if self.in_editor() => self.deferred_scan = true,
                 Ok(items) => self.apply_scan(c, items),
                 Err(_) => self.toast("Couldn't read this folder"),
             }
@@ -849,6 +918,14 @@ impl App {
                             trace("paused at first frame");
                             self.dirty = true;
                         }
+                        let mut audio = self.prefs.audio;
+                        if let Some(trim) = &mut self.trim {
+                            audio.muted |= !trim.audio;
+                            if let Some(at) = trim.restore_position.take() {
+                                let _ = v.seek(at);
+                            }
+                        }
+                        v.audio(audio);
                     }
                     if self.minimized && v.playing() && v.frame().is_some() && v.toggle().is_ok() {
                         self.resume_video = true;
@@ -863,6 +940,7 @@ impl App {
                 }
             }
         }
+        self.update_trim(c);
         let awake =
             !self.minimized && (self.slideshow || self.video.as_ref().is_some_and(Player::playing));
         if self.awake != awake {
@@ -911,7 +989,7 @@ impl App {
         if due(self.save_at) {
             self.save();
         }
-        self.finish_edit(c);
+        self.finish_edit();
     }
 
     pub fn deadline(&self) -> Option<Instant> {

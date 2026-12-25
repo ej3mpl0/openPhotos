@@ -2,14 +2,18 @@ mod gallery;
 mod home;
 mod icon;
 mod panels;
+mod photo;
+mod playback;
 mod viewer;
 pub use home::artwork;
+pub use playback::trim_track;
 
 use crate::{
     app::{App, Aspect, Mode, Popup},
     catalog::{Filter, Item, Order},
     geometry::{Point, Rect, pt, rect},
-    render::{Align::*, Canvas, Color, Face::*},
+    media::trim::Edge,
+    render::{Align::*, Canvas, Color, Face::*, ink::Tool},
     window,
 };
 use icon::{Icon, draw};
@@ -71,8 +75,16 @@ pub enum Action {
     Actual,
     Fit,
     Turn,
+    TurnLeft,
+    PhotoEdit,
+    Draw,
+    Brush(Tool),
+    Swatch(u8),
+    InkWidth,
+    UndoEdit,
+    RedoEdit,
+    ClearInk,
     Crop,
-    CancelCrop,
     Save,
     Copy,
     CopyPath,
@@ -93,8 +105,19 @@ pub enum Action {
     Mute,
     Volume,
     Seek,
+    Skip(i8),
     Loop,
     Speed,
+    Rate(u16),
+    Trim,
+    TrimEdge(Edge),
+    MarkEdge(Edge),
+    Nudge(Edge, i8),
+    KeepAudio,
+    ResetTrim,
+    CancelEdit,
+    SaveClip,
+    StopExport,
     Dismiss,
     Confirm,
     Edit,
@@ -175,16 +198,16 @@ impl Layout {
     pub fn new(app: &App, screen: Rect) -> Self {
         let (w, h) = (screen.w, screen.h);
         let immersive = app.fullscreen && app.mode == Mode::View;
-        let show = !immersive || app.controls;
-        let crop = app.crop.is_some();
+        let editing = app.in_editor();
+        let show = editing || !immersive || app.controls;
         let top_h = if show { TOP } else { 0. };
         let view = app.mode == Mode::View;
-        let video = app.video.is_some();
+        let video = app.catalog.current().is_some_and(|item| item.video) && app.error.is_none();
         let strip_h = if view
             && app.prefs.strip
             && app.catalog.len() > 1
             && show
-            && !crop
+            && !editing
             && !immersive
             && h >= 500.
         {
@@ -194,12 +217,20 @@ impl Layout {
         };
         let bar_h = if !view || !show {
             0.
+        } else if app.trim.is_some() {
+            118.
+        } else if app.photo.is_some() {
+            if w < 1020. && !app.cropping() {
+                103.
+            } else {
+                62.
+            }
         } else if video {
-            66.
+            74.
         } else {
             54.
         };
-        let panel_w = if app.info && view && !crop {
+        let panel_w = if app.info && view && !editing {
             (w * 0.32).clamp(244., 312.)
         } else {
             0.
@@ -207,7 +238,7 @@ impl Layout {
         let top = rect(0., 0., w, top_h);
         let footer = rect(0., h - bar_h, w, bar_h);
         let strip = rect(0., footer.y - strip_h, w, strip_h);
-        let stage = if immersive && !crop {
+        let stage = if immersive && !editing {
             rect(0., 0., w - panel_w, h)
         } else {
             rect(0., top_h, w - panel_w, (strip.y - top_h).max(1.))
@@ -293,7 +324,11 @@ impl Ui<'_> {
         });
         let hover = r.contains(self.app.mouse);
         if self.app.focus == Some(action) {
-            self.c.stroke(r.inset(-1.5), 7., 1.5, ACCENT);
+            if matches!(action, Action::Star | Action::Favorites) {
+                self.c.ring(r.center(), r.h / 2., 1.5, ACCENT);
+            } else {
+                self.c.stroke(r.inset(-1.5), 7., 1.5, ACCENT);
+            }
         }
         hover
     }
@@ -307,7 +342,8 @@ impl Ui<'_> {
         } else {
             SOFT
         };
-        if pressed || hover || selected {
+        let heart = matches!(i, Icon::Heart | Icon::HeartFull);
+        if !heart && (pressed || hover || selected) {
             let bg = if action == Action::Close {
                 color = 0xffffff;
                 0xc53e3d
@@ -324,7 +360,7 @@ impl Ui<'_> {
             self.c,
             i,
             pt(r.cx(), r.cy() + if pressed { 1. } else { 0. }),
-            19.,
+            if heart && hover && !pressed { 21. } else { 19. },
             color,
         );
     }
@@ -390,6 +426,137 @@ impl Ui<'_> {
         self.frame.popup = Some(r);
         self.enabled = true;
     }
+    fn edit_button(
+        &mut self,
+        x: f32,
+        cy: f32,
+        action: Action,
+        icon: Icon,
+        label: &'static str,
+        tip: &'static str,
+    ) {
+        let b = rect(x, cy - 16., 82., 32.);
+        let hover = self.hit(b, action, tip);
+        let down = hover && self.app.pressed == Some(action);
+        self.c.block(
+            b,
+            7.,
+            if down {
+                0x254341
+            } else if hover {
+                0x28504c
+            } else {
+                SELECTED
+            },
+        );
+        let y = cy + if down { 1. } else { 0. };
+        draw(self.c, icon, pt(x + 21., y), 17., ACCENT);
+        self.c.text(
+            rect(x + 37., y - 12., 42., 24.),
+            label,
+            13.5,
+            Medium,
+            Left,
+            ACCENT,
+        );
+    }
+    fn editor_header(&mut self, r: Rect, right: f32) {
+        let cy = r.cy();
+        let compact = r.w < 760.;
+        let mut left = 14.;
+        let width = if compact { 112. } else { 143. };
+        let save = rect(right - width, cy - 17., width, 34.);
+        let clip = self.app.trim.is_some();
+        self.label_button(
+            rect(left, cy - 17., 77., 34.),
+            Action::CancelEdit,
+            None,
+            "Cancel",
+            false,
+            "Cancel   Esc",
+        );
+        left += 87.;
+        if let Some(trim) = &self.app.trim {
+            self.btn(
+                left,
+                cy,
+                Action::ResetTrim,
+                Icon::Replay,
+                "Reset trim   0",
+                false,
+            );
+            left += 41.;
+            if trim.has_audio {
+                let b = rect(left, cy - 17., if compact { 90. } else { 122. }, 34.);
+                let hot = self.hit(b, Action::KeepAudio, "Include audio in the saved clip");
+                if hot {
+                    self.c.block(b, 7., HOVER);
+                }
+                let check = rect(left + 8., cy - 7., 14., 14.);
+                if trim.audio {
+                    self.c.block(check, 3., ACCENT);
+                    draw(self.c, Icon::Check, check.center(), 13., ON_ACCENT);
+                } else {
+                    self.c.stroke(check, 3., 1.4, SOFT);
+                }
+                self.c.text(
+                    rect(left + 30., b.y, b.w - 32., b.h),
+                    if compact { "Audio" } else { "Keep audio" },
+                    13.,
+                    Medium,
+                    Left,
+                    SOFT,
+                );
+                left = b.right();
+            }
+        } else if let Some(editor) = &self.app.photo {
+            for (action, icon, tip, enabled) in [
+                (
+                    Action::UndoEdit,
+                    Icon::Undo,
+                    "Undo   Ctrl+Z",
+                    editor.can_undo(),
+                ),
+                (
+                    Action::RedoEdit,
+                    Icon::Redo,
+                    "Redo   Ctrl+Y",
+                    editor.can_redo(),
+                ),
+                (Action::Copy, Icon::Copy, "Copy image   Ctrl+C", true),
+            ] {
+                if enabled {
+                    self.btn(left, cy, action, icon, tip, false);
+                } else {
+                    draw(self.c, icon, pt(left + 17., cy), 19., 0x5c666e);
+                }
+                left += 39.;
+            }
+        }
+        if save.x - left > 110. {
+            let title = self.app.label();
+            let w = (save.x - left - 24.).min(self.c.width(&title, 14., Medium) + 10.);
+            let start = (r.cx() - w / 2.).clamp(left + 12., (save.x - w - 12.).max(left + 12.));
+            self.c
+                .text(rect(start, r.y, w, r.h), &title, 14., Medium, Center, INK);
+        }
+        self.label_button(
+            save,
+            if clip {
+                Action::SaveClip
+            } else {
+                Action::Export
+            },
+            (!compact).then_some(Icon::Export),
+            "Save a copy",
+            true,
+            if clip {
+                "Save as MP4   Enter"
+            } else {
+                "Save a copy   Enter"
+            },
+        );
+    }
     fn top(&mut self) {
         let l = self.layout();
         let r = l.top;
@@ -404,13 +571,9 @@ impl Ui<'_> {
         let home = app.mode == Mode::Home;
         let view = app.mode == Mode::View;
         let compact = r.w < 820.;
-        let wordmark = home || !compact;
-        let mark = rect(12., 7., if wordmark { 156. } else { 36. }, 38.);
-        if !home && self.hit(mark, Action::Home, "Home") {
-            c.block(mark, 7., HOVER);
-        }
-        c.bitmap(&c.logo, rect(17., cy - 13., 26., 26.), 0, false);
-        if wordmark {
+        let mut left = 12.;
+        if home {
+            c.bitmap(&c.logo, rect(17., cy - 13., 26., 26.), 0, false);
             c.text(
                 rect(53., 0., 112., r.h - 1.),
                 "OpenPhotos",
@@ -419,19 +582,41 @@ impl Ui<'_> {
                 Left,
                 INK,
             );
-        }
-        let mut left = mark.right() + 10.;
-        if !home {
-            self.divider(left, cy, 20.);
+        } else if !app.in_editor() {
+            self.btn(left, cy, Action::Home, Icon::Home, "Home", false);
+            left += 39.;
             self.btn(
-                left + 10.,
+                left,
                 cy,
                 Action::Open,
                 if view { Icon::Folder } else { Icon::Photo },
                 "Open file   Ctrl+O",
                 false,
             );
-            left += 57.;
+            left += 45.;
+            if view && app.can_trim() {
+                self.divider(left, cy, 18.);
+                self.edit_button(
+                    left + 13.,
+                    cy,
+                    Action::Trim,
+                    Icon::Trim,
+                    "Trim",
+                    "Trim video   Ctrl+E",
+                );
+                left += 108.;
+            } else if view && app.can_crop() {
+                self.divider(left, cy, 18.);
+                self.edit_button(
+                    left + 13.,
+                    cy,
+                    Action::PhotoEdit,
+                    Icon::Edit,
+                    "Edit",
+                    "Edit photo   Ctrl+E",
+                );
+                left += 108.;
+            }
         }
         let mut x = r.w;
         let mut max_rect = Rect::default();
@@ -467,7 +652,9 @@ impl Ui<'_> {
             self.divider(x, cy, 19.);
         }
         x -= 10.;
-        if home {
+        if app.in_editor() {
+            self.editor_header(r, x);
+        } else if home {
             x -= 38.;
             self.btn(x, cy, Action::Settings, Icon::Settings, "Settings", false);
             x -= 38.;
@@ -493,17 +680,7 @@ impl Ui<'_> {
         } else {
             x -= 38.;
             self.btn(x, cy, Action::More, Icon::More, "More options", false);
-            if app.crop.is_some() {
-                x -= 38.;
-                self.btn(
-                    x,
-                    cy,
-                    Action::Copy,
-                    Icon::Copy,
-                    "Copy selection   Ctrl+C",
-                    false,
-                );
-            } else if view {
+            if view {
                 x -= 38.;
                 self.btn(x, cy, Action::Info, Icon::Info, "File info   I", app.info);
                 if let Some(item) = app.catalog.current()
@@ -551,13 +728,7 @@ impl Ui<'_> {
                     false,
                 );
             }
-            let title = if app.crop.is_some() {
-                format!("Crop   ·   {}", app.label())
-            } else if view {
-                app.label()
-            } else {
-                "Gallery".into()
-            };
+            let title = if view { app.label() } else { "Gallery".into() };
             let span = (x - left - 18.).max(1.);
             let width = (c.width(&title, 14., Medium) + 8.).min(span);
             let start = (r.cx() - width / 2.).min(x - width - 8.).max(left);

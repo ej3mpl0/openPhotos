@@ -6,18 +6,20 @@
 
 <p align="center">
   A lightweight photo and video viewer for Windows, written in Rust.<br>
-  Open a file, browse its folder, and compare shots side by side. No library import required.
+  Browse a folder, compare shots, mark up a photo or trim a video. No library import required.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-Setup-1.0.2-x64.exe"><strong>Download for Windows x64</strong></a>
-  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-1.0.2-windows-x64.zip">Portable ZIP</a>
+  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/OpenPhotos-Setup-1.1.0-x64.exe"><strong>Download for Windows x64</strong></a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/OpenPhotos-1.1.0-windows-x64.zip">Portable ZIP</a>
   · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
   · <a href="docs/benchmarks/README.md">Benchmarks</a>
   · <a href="https://github.com/ej3mpl0/openPhotos/releases">Releases</a>
 </p>
 
 ![OpenPhotos displaying Lake Braies with a filmstrip of the current folder](docs/images/01-viewer.jpg)
+
+**[New in 1.1.0](docs/releases/1.1.0.md)** · Press **Ctrl+E** to mark up a photo or trim a video. Both editors save a separate copy.
 
 ## Start with a photo
 
@@ -28,9 +30,13 @@ Open a file from Explorer or drag a folder onto the window. Press **←** and **
 | [![A folder of travel photos in gallery view](docs/images/02-gallery.jpg)](docs/images/02-gallery.jpg) | [![Comparing two shots of Monument Valley](docs/images/03-compare.jpg)](docs/images/03-compare.jpg) |
 | **Gallery · G** Search by name or filter photos, videos and favorites. Press **A** to mark a favorite and **Ctrl+L** to see favorites from all folders. | **Compare · C** Check the same detail in two images with linked zoom and pan. **1** shows actual pixels and **F** fits the image to the window. |
 | [![A widescreen crop with a rule-of-thirds overlay](docs/images/04-crop.jpg)](docs/images/04-crop.jpg) | [![Video playback with a timeline and filmstrip](docs/images/05-video.jpg)](docs/images/05-video.jpg) |
-| **Crop · X** Use a free selection or choose 1:1, 4:3, 3:2 or 16:9. Press **Enter** to save a copy. | **Video · Space** Pause in the same window. Copy the frame with **Ctrl+C** or save it with **Ctrl+Shift+S**. |
+| **Crop · X** Use a free selection or choose 1:1, 4:3, 3:2 or 16:9. Press **Enter** to save a copy. | **Video · Space** Jump back or forward 10 seconds beside Play. Pause and press **Ctrl+Shift+S** to save a still frame. |
+| [![Highlighting a detail with a yellow arrow and ellipse](docs/images/11-draw.jpg)](docs/images/11-draw.jpg) | [![Choosing the start and end of a clip on the thumbnail timeline](docs/images/10-trim.jpg)](docs/images/10-trim.jpg) |
+| **Edit photo · Ctrl+E** Draw, highlight, add arrows or shapes, and undo strokes. Crop or rotate the annotated photo before saving a copy. | **Trim video · Ctrl+E** Drag the handles or press **I** and **O**. Preview the selection with **Space**, then save a new MP4 with or without sound. |
+| [![Choosing a playback speed from the menu](docs/images/09-speed.jpg)](docs/images/09-speed.jpg) | [![Home screen with options to open a file or folder](docs/images/06-home.jpg)](docs/images/06-home.jpg) |
+| **Playback speed · V** Choose a speed from 0.5× to 2× or press **Shift+V** for 1×. Click the video to pause or resume. Use **F11** for full screen. | **Home** Open a file with **Ctrl+O**, choose a folder with **Ctrl+Shift+O** or paste a screenshot with **Ctrl+V**. |
 
-Paste screenshots, inspect camera metadata, play animated GIFs and WebPs, rotate photos, start a slideshow with **F5**, or restore the last file you sent to the Recycle Bin with **Ctrl+Z**. Press **F1** for help.
+Inspect camera metadata, play animated GIFs and WebPs, rotate photos, start a slideshow with **F5**, or restore the last file you sent to the Recycle Bin with **Ctrl+Z**. Press **F1** for help.
 
 ## Performance vs. Microsoft Photos
 
@@ -57,10 +63,10 @@ The first image can be a preview. Results depend on the machine, file and cache 
 
 OpenPhotos runs on x64 PCs with Windows 10 version 2004 or later. The viewer, keyboard help, setup wizard and bundled [user guide](docs/GUIDE.md) are in English. On Windows 11 the viewer uses [native rounded corners](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) in a restored window.
 
-- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-Setup-1.0.2-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
-- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/OpenPhotos-1.0.2-windows-x64.zip)** includes the 1.47 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
+- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/OpenPhotos-Setup-1.1.0-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
+- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/OpenPhotos-1.1.0-windows-x64.zip)** includes the 1.61 MiB executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
 
-The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.0.2/SHA256SUMS.txt) or build from source.
+The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/SHA256SUMS.txt) or build from source.
 
 To choose which files OpenPhotos should open, go to **Settings → Default apps**. Windows keeps your current defaults until you change them.
 
@@ -68,13 +74,14 @@ To choose which files OpenPhotos should open, go to **Settings → Default apps*
 
 - **Photos.** JPEG, PNG, BMP, TIFF, GIF, WebP, ICO and SVG, among others. HEIC, AVIF and camera RAW support depends on installed decoders. Complex SVGs may use features unsupported by Direct2D.
 - **Video.** Media Foundation uses Windows codecs. Playback tests cover landscape and portrait H.264/AAC MP4 files and WMV. MOV, MKV, WebM and HEVC support depends on the streams and installed components.
-- **Export.** Save a photo, crop or video frame as a JPEG or PNG. Overwriting a rotated original requires confirmation and can recompress the file. Keep the original if you need its metadata.
+- **Export.** Save an annotated photo, crop or video frame as a JPEG or PNG. The video editor re-encodes clips as H.264 MP4 with optional AAC audio using Windows codecs. Both editors save separate copies. In the viewer, overwriting a rotated original requires confirmation and can recompress the file. Keep the original if you need its metadata.
 
 ## Under the hood
 
 OpenPhotos uses Win32, Direct2D and DirectWrite. It starts with a WARP software device so a photo can appear before the dedicated GPU driver starts up. Opening a video initializes a hardware Direct3D 11 device and Media Foundation in the same window.
 
-- The requested photo takes priority over neighboring files. Obsolete requests are dropped as you navigate.
+- The requested photo starts decoding while Direct3D initializes. It takes priority over neighboring files. Obsolete requests are dropped as you navigate.
+- Drawings and undo history share stroke data in original image coordinates. The video thumbnail strip and encoder run on demand away from the window thread.
 - Photos are decoded for the current display size. Zooming in requests more detail for the visible region. The photo and thumbnail caches have soft budgets of 56 and 36 MiB. Active views and video resources can exceed these budgets.
 - The viewer waits for events when idle. Minimizing pauses playback.
 - Settings stay on your PC. OpenPhotos uses Windows Data Protection to encrypt favorites and up to eight recent file paths for your account. You can clear or disable history. [Privacy policy](PRIVACY.md).

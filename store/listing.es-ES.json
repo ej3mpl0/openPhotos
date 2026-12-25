@@ -2,49 +2,55 @@
   "name": "OpenPhotos",
   "locale": "es-ES",
   "category": "Fotos y vídeos",
-  "short": "Encuentra tu mejor toma. Recorre una carpeta, compara dos fotos con el zoom sincronizado y guarda fotogramas de tus vídeos.",
-  "description": "Abre una foto y pasa a la siguiente con las flechas. OpenPhotos muestra las fotos y los vídeos de la carpeta que elijas, sin importar tu colección ni pedirte una cuenta.\n\n¿Tienes dos tomas casi iguales? Pulsa C para verlas juntas. Amplía el mismo detalle en las dos y marca tu favorita. La galería reúne los archivos de una carpeta y te permite buscar por nombre o filtrar por tipo. También puedes reunir tus favoritos de distintas carpetas.\n\nRecorta una foto, cambia el encuadre y guarda una copia. Si el momento que buscas está en un vídeo, pausa la reproducción y copia o guarda el fotograma. También puedes pegar una captura desde el portapapeles.\n\nOpenPhotos es un visor de código abierto para Windows. Funciona sin conexión y conserva tus preferencias en el equipo. La compatibilidad con algunos formatos, como HEIC, RAW y HEVC, depende de los códecs de Windows.\n\nLa interfaz está en inglés. Pulsa F1 para consultar todos los atajos.",
+  "short": "Explora una carpeta, compara fotos y dibuja sobre ellas. Recorta vídeos o guarda un fotograma sin importar tus archivos. OpenPhotos funciona sin conexión.",
+  "description": "Abre una foto y usa las flechas para recorrer la carpeta. OpenPhotos muestra tus fotos y vídeos juntos, en el lugar donde los guardaste.\n\n¿Quieres señalar un detalle? Entra en Edit para dibujar sobre una foto, resaltar una zona o añadir una flecha. Puedes recortar y girar la imagen con tus anotaciones y guardar una copia en PNG o JPEG.\n\nPara quedarte con parte de un vídeo, elige Trim. Arrastra los extremos de la selección, comprueba el resultado y guarda un MP4 con o sin sonido. Durante la reproducción puedes avanzar o retroceder diez segundos, cambiar la velocidad o guardar un fotograma.\n\nPulsa C para comparar dos fotos en paralelo. Amplía el mismo detalle en las dos y pulsa A para marcar tu favorita. Con G puedes buscar por nombre en la carpeta y filtrar por fotos, vídeos o favoritos.\n\nOpenPhotos es una aplicación de código abierto para Windows. Funciona sin conexión y sin necesidad de crear una cuenta ni importar tu colección. La reproducción y la exportación de vídeo dependen de los códecs de Windows. Algunos archivos HEIC, RAW y HEVC pueden requerir códecs adicionales.\n\nLa interfaz está en inglés. Pulsa F1 para consultar los atajos de teclado.",
   "features": [
     "Fotos y vídeos en la misma ventana",
-    "Galería con búsqueda por nombre y filtros por tipo",
-    "Favoritos de distintas carpetas",
+    "Lápiz, rotulador, flechas, rectángulos y elipses para anotar fotos",
+    "Deshacer, rehacer y borrar trazos individuales",
+    "Recorte y giro de fotos con sus anotaciones y guardado de copias en JPEG o PNG",
+    "Vista previa de un recorte y exportación en MP4 con o sin sonido",
+    "Saltos de 10 segundos y velocidades de reproducción de 0,5× a 2×",
+    "Captura de fotogramas para copiar o guardar como imagen",
     "Comparación de dos fotos con zoom y desplazamiento sincronizados",
-    "Recorte libre, cuadrado, 4:3, 3:2 y 16:9",
-    "Copias en PNG o JPEG y captura de fotogramas",
-    "Reproducción de vídeo con control de velocidad, volumen y repetición",
-    "Presentaciones a pantalla completa",
-    "GIF y WebP animados",
-    "Lectura de datos de cámara y dimensiones",
-    "Pegar imágenes y archivos desde el portapapeles",
-    "Historial de recientes opcional"
+    "Búsqueda por nombre y filtros por tipo de archivo en la galería",
+    "Favoritos de distintas carpetas en un mismo lugar",
+    "Posibilidad de pegar imágenes o archivos desde el portapapeles",
+    "GIF y WebP animados y presentaciones a pantalla completa",
+    "Consulta de dimensiones, datos de cámara y detalles del archivo",
+    "Historial de archivos recientes que puedes borrar o desactivar"
   ],
-  "whatsNew": "OpenPhotos cifra las rutas de archivos recientes y favoritos para tu cuenta de Windows. La interfaz, los ajustes y la ayuda están en inglés. La ventana incorpora las esquinas redondeadas de Windows 11.",
+  "whatsNew": "OpenPhotos 1.1.0\n\n• Dibuja sobre tus fotos con lápiz, rotulador, flechas y formas. Puedes deshacer los cambios, recortar, girar y guardar una copia.\n• Recorta vídeos en la línea de tiempo con miniaturas. Revisa la selección y guarda un MP4 con o sin sonido.\n• Avanza o retrocede 10 segundos con los botones junto a Play. Elige la velocidad en el menú o pulsa Mayús+V para volver a 1×.\n• Los clics rápidos sobre el vídeo pausan y reanudan la reproducción sin activar la pantalla completa. Para activarla, pulsa F11.\n• La barra es más sencilla, el giro se identifica mejor y los favoritos se marcan con un corazón sin fondo. Ahora es más fácil ajustar el tamaño de la ventana desde los bordes y las esquinas.",
   "keywords": [
     "visor de fotos",
-    "galería de imágenes",
     "reproductor de vídeo",
+    "anotar fotos",
+    "recortar vídeo",
     "comparar fotos",
     "recortar imágenes",
-    "capturar fotogramas",
-    "visor de GIF"
+    "capturar fotogramas"
   ],
   "captions": [
-    "Abre una foto y recorre el resto de la carpeta desde la tira de miniaturas.",
-    "Busca por nombre y filtra la galería para ver fotos, vídeos o favoritos.",
-    "Fija una foto a la izquierda y compara los detalles con el zoom sincronizado.",
-    "Ajusta el encuadre y guarda el recorte como una copia del original.",
-    "Pausa el vídeo en el fotograma que quieras copiar o guardar.",
-    "Arrastra una carpeta, abre un archivo o pega una captura desde el portapapeles."
+    "Recorre la carpeta desde la tira de miniaturas y marca tu foto favorita con el corazón.",
+    "Señala un detalle con una flecha o una forma y guarda una copia de la foto.",
+    "Avanza o retrocede 10 segundos con los botones que hay a los lados de Play.",
+    "Arrastra los extremos para seleccionar el fragmento que quieres revisar y guardar en MP4.",
+    "Compara dos fotos en paralelo con el zoom y el desplazamiento sincronizados.",
+    "Elige una proporción y revisa el encuadre antes de guardar una copia.",
+    "Busca por nombre en la carpeta o filtra la galería por fotos, vídeos y favoritos.",
+    "Elige una velocidad de 0,5× a 2× o selecciona Normal para volver a 1×.",
+    "Abre un archivo o una carpeta, arrástralos a la ventana o pega una imagen del portapapeles."
   ],
   "minimum": [
-    "Windows 10 versión 2004 o posterior para equipos x64",
-    "Para vídeos, componentes de Windows Media Foundation y códecs compatibles"
+    "Windows 10 versión 2004 (compilación 19041) o posterior, x64",
+    "La reproducción y el recorte de vídeo requieren componentes multimedia de Windows y códecs compatibles. Los clips se guardan en MP4 con vídeo H.264 y audio AAC opcional.",
+    "Algunos archivos HEIC, AVIF, RAW y HEVC requieren códecs adicionales de Windows"
   ],
   "copyright": "© 2026 ej3mpl0 y colaboradores de OpenPhotos. Código bajo licencia MIT. Las fotografías conservan sus licencias.",
   "website": "https://github.com/ej3mpl0/openPhotos",
   "support": "https://github.com/ej3mpl0/openPhotos/issues",
   "privacy": "https://github.com/ej3mpl0/openPhotos/blob/main/docs/es-ES/privacy.md",
   "license": "https://github.com/ej3mpl0/openPhotos/blob/main/LICENSE",
-  "capability": "OpenPhotos is a native Rust Win32 desktop app packaged as MSIX. It uses runFullTrust to run the desktop executable, read files in the folder the user opens, display media with Direct2D, Direct3D and Media Foundation, and use Windows file dialogs, the clipboard and the Recycle Bin. File changes are user initiated. It runs under the current user, requests no elevation, installs no services and leaves default app choices to Windows and the user.",
-  "certification": "The app and its help are in English. No sign-in, purchase, subscription or network connection is required to view local media. Use a disposable folder containing two or more JPEG or PNG files and an H.264 MP4.\n\n1. Select Open file and choose a photo. Use the arrow keys to browse.\n2. Press G to view the gallery. Open a photo, then press C to compare it with another. Press Esc to return.\n3. Press X, adjust the crop and select Save a copy. Choose a writable location.\n4. Open the MP4. Press Space to pause or resume. Ctrl+Shift+S saves a still frame.\n5. Press F1 for keyboard shortcuts. Settings includes controls for recent files and a link to the privacy policy.\n\nPlayback depends on installed Windows codecs. OpenPhotos accesses local files and their metadata and uses Windows Data Protection to encrypt recent and favorite paths locally for the current user. It does not send media or viewing history to the publisher. The MSIX declares file associations and leaves default app choices to the user."
+  "capability": "OpenPhotos is a native Win32 desktop app packaged as MSIX. Its only executable, OpenPhotos.exe, uses Windows.FullTrustApplication. It needs runFullTrust to run with the current user's permissions.\n\nWhen the user opens a file, OpenPhotos uses Win32 APIs to read and monitor the selected folder, list supported media, show thumbnails and compare nearby files. It uses Direct2D and Direct3D for rendering and Windows media components for playback, preview and video export.\n\nThe user chooses when to save, rename or move files to or from the Recycle Bin. The editors write a separate copy at a user-selected location. The app does not request administrator privileges, install services or drivers, or send media or viewing history to the publisher. Windows manages the file associations.",
+  "certification": "OpenPhotos 1.1.0 is a Windows x64 desktop app with an English interface. No account, payment, sign-in or network connection is required. Test with two JPEG or PNG photos and a local H.264 MP4 with AAC audio in a writable folder.\n\n1. Choose Open file and select a photo. Browse with the arrow keys. Press A to toggle the heart. Press C to compare two images, then Esc to return.\n2. Select Edit or press Ctrl+E. Draw a stroke, add an arrow, undo and redo. Choose Crop, adjust the selection and select Save a copy. Pick a new filename and verify the source is unchanged.\n3. Open the MP4. Click the video to pause and resume. Try the ten-second skips and the speed menu. Shift+V returns to normal speed. F11 toggles full screen.\n4. Choose Trim. Move the start and end handles, preview with Space and select Save a copy. Open the resulting MP4. Clear Keep audio before saving to test a silent clip.\n5. Press F1 for shortcuts. Settings includes recent-file controls and a link to the privacy policy.\n\nPlayback and H.264/AAC export depend on Windows media components. The app reads local media and metadata. Recent and favorite paths are protected locally with Windows Data Protection for the current user. This update uses the same package identity and runFullTrust capability as version 1.0.2."
 }

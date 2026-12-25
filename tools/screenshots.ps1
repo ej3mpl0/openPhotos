@@ -6,12 +6,14 @@ param(
     [Parameter(Mandatory)][string]$Crop,
     [Parameter(Mandatory)][string]$Video,
     [string]$OutDir,
+    [switch]$CheckLayouts,
     [switch]$Offline
 )
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutDir) { $OutDir = Join-Path $root ('.local\shots-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $folder = (New-Item -ItemType Directory -Path $OutDir).FullName
+if ($CheckLayouts) { New-Item -ItemType Directory -Path (Join-Path $folder 'layouts') | Out-Null }
 $files = @($Cover,$Compare,$Crop,$Video | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
 [IO.File]::WriteAllLines((Join-Path $folder 'files.txt'), [string[]]$files, [Text.UTF8Encoding]::new($false))
 $oldHome = $env:OPENPHOTOS_HOME

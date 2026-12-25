@@ -62,7 +62,7 @@ impl Host {
         self.app.device_lost();
         self.canvas = None;
         let c = Canvas::new(self.app.hwnd, window::dpi(self.app.hwnd))?;
-        self.app.restore(&c);
+        self.app.restore();
         self.canvas = Some(c);
         self.acceleration = Acceleration::Ready;
         Ok(())
@@ -95,7 +95,7 @@ impl Host {
                         let hwnd = self.app.hwnd;
                         let canvas = Canvas::with_device(hwnd, window::dpi(hwnd), device)
                             .or_else(|_| Canvas::new(hwnd, window::dpi(hwnd)))?;
-                        self.app.restore(&canvas);
+                        self.app.restore();
                         self.canvas = Some(canvas);
                     }
                     _ => trace("hardware unavailable, using WARP"),
@@ -169,11 +169,13 @@ fn run() -> Result<()> {
     let hwnd = window::create()?;
     let mut app = App::new(hwnd, prefs);
     trace("window created");
+    // Let WIC decode the requested image while Direct3D and DirectWrite
+    // initialize. The window thread only needs the device for the upload.
+    if let Some(path) = path {
+        app.open(path);
+    }
     let c = Canvas::new(hwnd, window::dpi(hwnd))?;
     trace("graphics ready");
-    if let Some(path) = path {
-        app.open(&c, path);
-    }
     window::show(hwnd, app.prefs.place);
     let acceleration = if std::env::var_os("OPENPHOTOS_SOFTWARE").is_some() {
         Acceleration::Ready

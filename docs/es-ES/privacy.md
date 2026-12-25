@@ -1,6 +1,6 @@
 # Privacidad de OpenPhotos
 
-**Versión 1.0.2 · 19 de diciembre de 2026 · Editor Ejemplo**
+**Versión 1.1.0 · 25 de diciembre de 2026 · Editor Ejemplo**
 
 OpenPhotos es un visor local para Windows. Puedes usarlo sin cuenta y sin conexión. La aplicación no incorpora publicidad, analítica, telemetría ni un servicio de almacenamiento. El editor no recibe tus fotos, vídeos, metadatos ni el historial de uso.
 
@@ -11,6 +11,8 @@ Al abrir un archivo, OpenPhotos lee la carpeta que lo contiene para que puedas r
 Al pegar, el visor lee la imagen o el archivo que hayas copiado. Al copiar, puede enviar una imagen, un fotograma o una ruta al portapapeles del sistema. La sincronización del portapapeles y el historial de Windows dependen de la configuración de tu equipo.
 
 ## Qué se conserva
+
+El editor de fotos y el recorte de vídeo procesan los archivos en tu equipo. Al guardar una copia, OpenPhotos escribe un archivo temporal en la carpeta de destino y le da el nombre elegido al terminar la exportación. Si el vídeo original tiene sonido, el recorte lo incluye cuando dejas marcada la opción **Keep audio**. Fuera del editor, la aplicación pide confirmación antes de reemplazar una foto girada.
 
 OpenPhotos guarda las preferencias, la posición de la ventana, las rutas marcadas como favoritas y hasta ocho rutas recientes si el historial está activo. El historial está activado de forma predeterminada. Puedes ver los recientes en la pantalla de inicio y los favoritos con **Ctrl+L**.
 

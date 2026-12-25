@@ -5,6 +5,7 @@ use crate::{
     catalog::{Item, extension},
     common::wide,
     geometry::{Rect, Size},
+    render::ink::{self, Drawing},
 };
 use std::{
     path::{Path, PathBuf},
@@ -46,6 +47,12 @@ pub struct Edit {
     pub target: Target,
     pub turns: u8,
     pub crop: Option<Rect>,
+    pub drawing: Drawing,
+}
+
+pub fn same_path(path: &Path, source: &Path) -> bool {
+    path.as_os_str().eq_ignore_ascii_case(source.as_os_str())
+        || path.exists() && std::fs::canonicalize(path).ok() == std::fs::canonicalize(source).ok()
 }
 
 fn encode(
@@ -132,19 +139,23 @@ fn clipboard(wic: &IWICImagingFactory, source: &IWICBitmapSource) -> Result<Outp
     }
 }
 
-struct Temp(PathBuf);
+pub(super) struct Temp(pub PathBuf);
 impl Drop for Temp {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);
     }
 }
 
-fn staging_file(path: &Path) -> Result<(Temp, IStream)> {
+pub(super) fn temp_path(path: &Path) -> PathBuf {
     let id = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let tmp = path.with_file_name(format!(".openphotos-{}-{id}.tmp", std::process::id()));
+    path.with_file_name(format!(".openphotos-{}-{id}.tmp", std::process::id()))
+}
+
+fn staging_file(path: &Path) -> Result<(Temp, IStream)> {
+    let tmp = temp_path(path);
     let stream = unsafe {
         SHCreateStreamOnFileEx(
             PCWSTR(wide(&tmp).as_ptr()),
@@ -163,6 +174,9 @@ impl Edit {
         let mut original = None;
         let source = match &self.source {
             Source::File(item) => {
+                if matches!(&self.target, Target::Copy(path) if same_path(path, &item.path)) {
+                    return Err(E_INVALIDARG.into());
+                }
                 if &Item::file(item.path.clone()) != item {
                     return Err(E_ABORT.into());
                 }
@@ -194,7 +208,11 @@ impl Edit {
             }
         };
         let tag = original.as_ref().map(image::orientation).unwrap_or(1);
+        let full = image::dimensions(&source)?
+            .turned((tag >= 5) as u8)
+            .turned(self.turns);
         let source = image::edited(&wic, source, tag, self.turns, self.crop, original.is_some())?;
+        let source = ink::composite(&wic, source, &self.drawing, full, self.turns, self.crop)?;
         let (path, replaced) = match &self.target {
             Target::Clipboard => return clipboard(&wic, &source),
             Target::Copy(path) => (path.clone(), false),

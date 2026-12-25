@@ -31,7 +31,7 @@ The Microsoft Store distribution uses an x64 MSIX package. GitHub releases provi
    .\tools\store.ps1
    ```
 
-   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.0.2.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
+   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.1.0.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
 
 4. Upload the `.msix` file under your reserved product. [Microsoft signs MSIX packages during Store distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). This build is unsigned for local sideloading. To try the app directly, use the installer or portable ZIP.
 
@@ -67,14 +67,14 @@ npm ci --prefix store/art --ignore-scripts
 node store/art/render.mjs .local/screens dist/store/gallery
 ```
 
-An optional third argument specifies the output directory for the README images. Node.js and the fonts are only used by this publishing tool. The [background art](art/backgrounds) is included in the repository. The off-screen renderer also saves the Settings and keyboard shortcuts panels for layout review. Only the first six screenshots enter the gallery.
+An optional third argument specifies the output directory for the README images, including the photo and video editors. Node.js and the fonts are only used by this publishing tool. The [background art](art/backgrounds) is included in the repository. The off-screen renderer also saves the Settings, keyboard shortcuts and playback speed panels. Pass `-CheckLayouts` to check button positions across window sizes and DPI settings. The nine gallery files are numbered in the same order as the captions in both listing files. The first four show the viewer, photo editor, video player and trimmer.
 
-- `01-Studio` shows six viewer features with English headlines and full windows in a photography studio.
+- `01-Studio` shows nine views of the app with English headlines and full windows in a photography studio.
 - `02-Night` uses a dark backdrop, closer framing and a serif headline.
 - `03-No-headlines` places the viewer in the studio scene without promotional text. All three sets are 2560 × 1440 PNGs.
-- `04-Screenshots` retains the six original 1920 × 1080 screenshots.
+- `04-Screenshots` contains nine unmodified 1920 × 1080 screenshots for Partner Center.
 - The hero artwork is a text-free 1920 × 1080 PNG. The app tile is 300 × 300.
 
-[Microsoft advises against adding marketing messages to screenshots](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images). The third and fourth sets follow this guidance. See the [photography credits](CREDITS.md).
+[Microsoft advises against adding marketing messages to screenshots](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images). Use the fourth set for the Store. The alternative layouts are also suitable for sharing on the project page. See the [photography credits](CREDITS.md).
 
 Review the current [listing fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info), [additional information](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-additional-information) and [package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements). Complete the age rating, market selection, pricing and publication options in your developer account.

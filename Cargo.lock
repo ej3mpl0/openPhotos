@@ -147,14 +147,16 @@ dependencies = [
 
 [[package]]
 name = "openphotos"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "base64",
  "gif",
  "ico",
  "image-webp",
  "windows",
+ "windows-collections",
  "windows-core",
+ "windows-future",
  "windows-numerics",
  "winresource",
 ]

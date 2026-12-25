@@ -31,99 +31,17 @@ impl Ui<'_> {
         }
         let r = l.footer;
         c.fill(r, if app.fullscreen { 0xf115181b } else { BAR });
-        if app.video.is_some() {
+        if app.trim.is_some() {
+            self.trim_controls(r);
+        } else if app.video.is_some() {
             self.video_controls(r);
-        } else if app.crop.is_some() {
-            let cy = r.cy();
-            let mut x = 18.;
-            if r.w >= 750. {
-                for (i, aspect) in Aspect::ALL.into_iter().enumerate() {
-                    let b = rect(x, cy - 16., 54., 32.);
-                    let active = app.aspect == aspect;
-                    let hot = self.hit(
-                        b,
-                        Action::Ratio(aspect),
-                        [
-                            "Free   1",
-                            "Square   2",
-                            "Classic   3",
-                            "Print   4",
-                            "Widescreen   5",
-                        ][i],
-                    );
-                    if active || hot {
-                        c.block(b, 7., if active { SELECTED } else { HOVER });
-                    }
-                    c.text(
-                        b,
-                        aspect.label(app.vertical),
-                        13.5,
-                        Medium,
-                        Center,
-                        if active { ACCENT } else { SOFT },
-                    );
-                    x += 56.;
-                }
-            } else {
-                self.label_button(
-                    rect(x, cy - 17., 102., 34.),
-                    Action::Ratio(app.aspect.next()),
-                    Some(Icon::Crop),
-                    app.aspect.label(app.vertical),
-                    false,
-                    "Change aspect ratio   1–5",
-                );
-                x += 108.;
-            }
-            if !matches!(app.aspect, Aspect::Square | Aspect::Free) {
-                self.btn(
-                    x,
-                    cy,
-                    Action::SwapRatio,
-                    Icon::Rotate,
-                    "Swap width and height   R",
-                    false,
-                );
-            }
-            self.btn(
-                x + 40.,
-                cy,
-                Action::ResetCrop,
-                Icon::Replay,
-                "Reset crop   0",
-                false,
-            );
-            if r.w >= 990. {
-                c.text(
-                    rect(x + 99., r.y, r.w - x - 420., r.h),
-                    "Drag to crop",
-                    13.,
-                    Regular,
-                    Left,
-                    MUTED,
-                );
-            }
-            self.label_button(
-                rect(r.right() - 314., cy - 18., 115., 36.),
-                Action::CancelCrop,
-                None,
-                "Cancel",
-                false,
-                "Esc",
-            );
-            self.label_button(
-                rect(r.right() - 186., cy - 18., 168., 36.),
-                Action::Export,
-                Some(Icon::Export),
-                "Save a copy",
-                true,
-                "Enter",
-            );
+        } else if app.photo.is_some() {
+            self.editor_controls(r);
         } else {
             self.photo_controls(r);
         }
         if app.catalog.len() > 1
-            && app.crop.is_none()
+            && !app.in_editor()
             && app.controls
             && r.w > 650.
             && app.compare.is_none()
@@ -150,15 +68,19 @@ impl Ui<'_> {
         let source = app.depot.image(item);
         let video = app.video.as_ref().filter(|_| item.video && !pinned);
         let size = app.size_of(item);
-        let dest = size.map(|s| app.view.bounds(area, s, c.dpi));
+        let placement = size.map(|s| app.placement(area, s, c.dpi));
         let on_white = app.prefs.backdrop == Backdrop::White;
         let text = if on_white { BG } else { INK };
-        if let (Some(size), Some(dest)) = (size, dest) {
-            if app.prefs.backdrop == Backdrop::Checks && !item.video {
-                self.checker(dest.intersect(area));
+        if let (Some(size), Some((dest, selection))) = (size, placement) {
+            let visible = selection.intersect(area);
+            if app.photo.is_some() {
+                c.clip(visible);
             }
-            let z = app.view.scale(area, size, c.dpi);
+            if app.prefs.backdrop == Backdrop::Checks && !item.video {
+                self.checker(visible);
+            }
             let turns = app.view.turns;
+            let z = dest.w * c.dpi / size.turned(turns).w as f32;
             if let Some(frame) = video.and_then(|v| v.frame()) {
                 c.bitmap(frame, dest, turns, false);
             } else if !pinned
@@ -168,7 +90,6 @@ impl Ui<'_> {
             } else if let Some(image) = source {
                 // Paint the viewport exactly once, including translucent pixels.
                 // During a long pan the preview bridges the gap until the new tile arrives.
-                let visible = dest.intersect(area);
                 let tile = app.depot.detail(item).and_then(|(region, detail)| {
                     let r = region.on_screen(image.original, turns, dest);
                     let cover = r.inset(-0.02);
@@ -184,10 +105,20 @@ impl Ui<'_> {
                     image.draw(c, dest, turns, z > 1.35 && image.size == image.original);
                 }
             }
-            if let Some(crop) = app.crop {
-                let full = size.turned(turns);
-                let r = Region::fraction(crop, full);
-                self.crop_overlay(area, dest, r.on_screen(full, 0, dest), r.size);
+            if let Some(editor) = &app.photo {
+                editor.cache.draw(
+                    c,
+                    &editor.state.drawing,
+                    editor.active.as_ref(),
+                    dest,
+                    turns,
+                );
+                c.unclip();
+                if editor.cropping {
+                    let full = size.turned(turns);
+                    let r = Region::fraction(editor.state.crop, full);
+                    self.crop_overlay(area, dest, r.on_screen(full, 0, dest), r.size);
+                }
             }
         }
         if !pinned && app.error.is_some()
@@ -383,7 +314,7 @@ impl Ui<'_> {
         }
     }
 
-    fn nav(&mut self, r: Rect) -> f32 {
+    pub(super) fn nav(&mut self, r: Rect) -> f32 {
         let cy = r.cy();
         let cat = &self.app.catalog;
         if cat.current().is_some_and(Item::virtual_image) {
@@ -411,7 +342,7 @@ impl Ui<'_> {
                 );
                 x += 43.;
             }
-            if r.w > 765. {
+            if r.w > 765. && (self.app.video.is_none() || r.w >= 1150.) {
                 self.divider(x, cy, 18.);
                 let count = format!("{}  /  {}", cat.index + 1, cat.len());
                 self.c.text(
@@ -434,8 +365,15 @@ impl Ui<'_> {
         let cy = r.cy();
         self.nav(r);
         let compact = r.w < 780.;
+        let label_rotate = r.w >= 900.;
         let size = app.current_size();
-        let controls = if compact { 232. } else { 318. };
+        let controls = if compact {
+            232.
+        } else if label_rotate {
+            370.
+        } else {
+            318.
+        };
         let mut x = (r.cx() - controls / 2.).round();
         if let Some(s) = size {
             self.btn(x, cy, Action::Zoom(-1), Icon::Minus, "Zoom out   −", false);
@@ -462,7 +400,10 @@ impl Ui<'_> {
             x += 146.;
             self.btn(x, cy, Action::Fit, Icon::Fit, "Fit to window   F", false);
             self.divider(x + 43., cy, 18.);
-            self.btn(x + 53., cy, Action::Turn, Icon::Rotate, "Rotate   R", false);
+            self.rotate_button(x + 53., cy, label_rotate);
+            if label_rotate {
+                x += 52.;
+            }
             if !compact {
                 if app.can_crop() {
                     self.btn(x + 93., cy, Action::Crop, Icon::Crop, "Crop   X", false);
@@ -524,123 +465,6 @@ impl Ui<'_> {
                 Icon::Full
             },
             "Full screen   F11",
-            false,
-        );
-    }
-
-    fn video_controls(&mut self, r: Rect) {
-        let app = self.app;
-        let Some(v) = &app.video else {
-            return;
-        };
-        let c = self.c;
-        let cy = r.cy() + 6.;
-        let duration = v.duration();
-        let pos = v.position();
-        let seek = rect(23., r.y + 1., r.w - 46., 18.);
-        self.slider(
-            seek,
-            if duration > 0. {
-                (pos / duration) as f32
-            } else {
-                0.
-            },
-            Action::Seek,
-            "",
-        );
-        if seek.contains(app.mouse) || app.pressed == Some(Action::Seek) {
-            let x = app.mouse.x.clamp(43., r.w - 43.);
-            let t = time(seek.fraction(app.mouse.x) as f64 * duration);
-            let tip = rect(x - 34., r.y - 35., 68., 27.);
-            c.block(tip, 6., PANEL);
-            c.text(tip, &t, 13., Mono, Center, INK);
-        }
-        let left = self.nav(rect(0., cy - 20., r.w, 40.));
-        let compact = r.w < 800.;
-        let mut x = left + if compact { 0. } else { 11. };
-        if !compact {
-            self.divider(x, cy, 18.);
-            x += 14.;
-        }
-        self.btn(x, cy, Action::Step(-1), Icon::Prev, "Previous   ←", false);
-        let b = rect(x + 40., cy - 18., 36., 36.);
-        let hover = self.hit(b, Action::Play, "Play or pause   Space");
-        c.dot(b.center(), 18., if hover { 0x9bf2df } else { ACCENT });
-        draw(
-            c,
-            if v.ended {
-                Icon::Replay
-            } else if v.playing() {
-                Icon::Pause
-            } else {
-                Icon::Play
-            },
-            b.center(),
-            20.,
-            ON_ACCENT,
-        );
-        self.btn(x + 82., cy, Action::Step(1), Icon::Next, "Next   →", false);
-        x += 130.;
-        let text = format!("{}  /  {}", time(pos), time(duration));
-        c.text(rect(x, cy - 14., 155., 28.), &text, 13., Mono, Left, INK);
-        let mut right = r.w - 49.;
-        self.btn(
-            right,
-            cy,
-            Action::Fullscreen,
-            if app.fullscreen {
-                Icon::ExitFull
-            } else {
-                Icon::Full
-            },
-            "Full screen   F11",
-            false,
-        );
-        right -= 42.;
-        if r.w >= 655. {
-            self.btn(
-                right,
-                cy,
-                Action::Loop,
-                Icon::Loop,
-                "Loop video   L",
-                app.prefs.looping,
-            );
-            right -= 65.;
-        } else {
-            right -= 24.;
-        }
-        let b = rect(right, cy - 16., 57., 32.);
-        if self.hit(b, Action::Speed, "Playback speed   V") {
-            c.block(b, 7., HOVER);
-        }
-        let speed = format!("{}×", v.speed());
-        c.text(b, &speed, 13.5, Medium, Center, SOFT);
-        let audio = app.prefs.audio;
-        if r.w >= 745. {
-            right -= 102.;
-            self.slider(
-                rect(right, cy - 12., 86., 24.),
-                if audio.muted {
-                    0.
-                } else {
-                    audio.volume as f32 / 100.
-                },
-                Action::Volume,
-                "Volume",
-            );
-        }
-        right -= 39.;
-        self.btn(
-            right,
-            cy,
-            Action::Mute,
-            if audio.muted || audio.volume == 0 {
-                Icon::Muted
-            } else {
-                Icon::Speaker
-            },
-            "Mute   M",
             false,
         );
     }

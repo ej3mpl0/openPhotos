@@ -8,7 +8,7 @@
   <Properties>
     <DisplayName>OpenPhotos</DisplayName>
     <PublisherDisplayName/>
-    <Description>A local photo and video viewer for Windows.</Description>
+    <Description>Browse folders, annotate photos and trim videos on your PC.</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Resources>
@@ -19,7 +19,7 @@
   </Dependencies>
   <Applications>
     <Application Id="OpenPhotos" Executable="OpenPhotos.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="OpenPhotos" Description="View photos and videos"
+      <uap:VisualElements DisplayName="OpenPhotos" Description="View photos and videos, mark up images and trim clips"
                           Square150x150Logo="Assets\Square150x150Logo.png"
                           Square44x44Logo="Assets\Square44x44Logo.png"
                           BackgroundColor="transparent"/>

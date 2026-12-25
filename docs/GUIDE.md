@@ -2,13 +2,15 @@
 
 [Spanish user guide](https://github.com/ej3mpl0/openPhotos/blob/main/docs/es-ES/guide.md) · [Download OpenPhotos](https://github.com/ej3mpl0/openPhotos/releases/latest)
 
+In OpenPhotos 1.1.0, press **Ctrl+E** to edit a photo or trim a video. Both editors save a separate copy. During video playback, press **V** to choose a speed or **Shift+V** to return to 1×.
+
 Choose **Open file** or **Open folder** on the home screen. You can also drag a file or folder onto the window, or paste a screenshot with **Ctrl+V**.
 
 ## Browse your photos
 
 Use **←** and **→** to browse the current folder. Press **G** for the gallery. Search by name, change the sort order, or filter by photos, videos or favorites. The mouse wheel zooms around the pointer. Drag to pan. If you choose wheel navigation in preferences, **Ctrl+wheel** still zooms.
 
-Click the OpenPhotos logo to go home. **F1** displays the shortcuts and **Esc** leaves the current mode or closes the viewer.
+Click the house in the top left to go home. **F1** displays the shortcuts and **Esc** leaves the current mode or closes the viewer.
 
 | Action | Shortcut |
 | --- | --- |
@@ -24,11 +26,12 @@ Click the OpenPhotos logo to go home. **F1** displays the shortcuts and **Esc** 
 | View at 100% | 1 |
 | Switch between fit and actual pixels | Middle click |
 | Zoom in or out | +, − |
-| Full screen | Double-click or F11 |
+| Full screen | F11 or the full-screen button. Double-click also works on photos. |
 | Switch between dark, white and checkerboard backgrounds | B |
 | Compare photos | C |
 | Rotate clockwise or counterclockwise | R, Shift+R |
-| Crop | X |
+| Edit a still photo or trim a video | Ctrl+E |
+| Open the crop or trim controls directly | X |
 | Copy an image, selection or frame | Ctrl+C |
 | Save a PNG or JPEG copy | Ctrl+Shift+S |
 | Save a rotation to the original after confirmation | Ctrl+S |
@@ -46,24 +49,36 @@ Click the OpenPhotos logo to go home. **F1** displays the shortcuts and **Esc** 
 
 Press **C**. The left photo stays pinned as you browse on the right. Zoom and pan move both photos together. Press **C** or **Esc** to return to a single image.
 
-## Crop and save
+## Edit a photo
 
-Press **X**. Drag inside the selection to move it, drag an edge to resize it, or drag outside to draw a new selection. Keys **1–5** select free, square, 4:3, 3:2 and 16:9 crops. **R** swaps width and height in rectangular presets. **0** resets the selection. **Enter** saves a copy and **Esc** cancels.
+Choose **Edit** or press **Ctrl+E** on a still photo. You can switch between **Draw** and **Crop** without losing your marks.
 
-Use **Save a copy** to keep the original file and metadata intact. The copy includes rotation and cropping. Zoom alone does not affect the exported area. **Ctrl+S** can replace a rotated JPEG, PNG, BMP or single-page TIFF after confirmation. Re-encoding may reduce JPEG quality. Video and animation exports are still images.
+- **Draw** (**D**). Pick a pen (**B**), highlighter (**M**), arrow (**A**), rectangle or ellipse. Choose a color and stroke width, then drag on the photo. The eraser (**E**) removes a whole stroke. Use the wheel to zoom, **H** to pan and **F** to fit the image.
+- **Crop** (**X**). Drag to draw a selection, move it by dragging inside, or resize it by an edge or corner. Keys **1–5** select free, square, 4:3, 3:2 and 16:9 crops. **R** swaps width and height in rectangular presets. **0** resets the crop. The circular arrow rotates the photo and its marks together.
+- **Undo** with **Ctrl+Z** and redo with **Ctrl+Y** or **Ctrl+Shift+Z**. **Ctrl+C** copies the edited image. **Enter** or **Ctrl+S** saves a new PNG or JPEG with the marks, rotation and crop applied at source resolution. **Esc** leaves the editor and asks before discarding changes.
+
+Zoom has no effect on the exported area. Keep the original for its metadata. Outside the editor, **Ctrl+S** can replace a rotated JPEG, PNG, BMP or single-page TIFF after confirmation. Re-encoding may reduce JPEG quality. Saving a frame from an animation produces a still image.
 
 ## Video playback
 
 | Action | Shortcut |
 | --- | --- |
-| Play or pause | Space or click the video |
+| Play or pause | Space or click the video. Two quick clicks pause and resume. |
 | Skip five seconds | Ctrl+→, Ctrl+← |
 | Adjust volume | Ctrl+↑, Ctrl+↓ |
 | Toggle mute | M |
-| Change playback speed | V |
+| Choose a speed from 0.5× to 2× | V, then ↑ or ↓ and Enter |
+| Return to normal speed (1×) | Shift+V |
 | Loop playback | L |
 
-Drag the timeline to seek. You can zoom in on a frame, copy it or save it. A slideshow waits for a video to finish before advancing. Minimizing pauses video and animation. Restoring resumes playback if it was active before minimizing.
+The buttons flanking Play jump back or forward **10 seconds**. Use the side arrows or filmstrip to change files. Drag the timeline to seek. Click the speed button and choose **1× Normal** to reset playback in one step. **Ctrl+C** copies a frame and **Ctrl+Shift+S** saves it as an image. A slideshow waits for a video to finish. Minimizing pauses playback until you restore the window.
+
+## Trim a video
+
+1. Select **Trim** or press **Ctrl+E**. Drag either end of the highlighted interval. You can also move the playhead and press **I** to set the start or **O** to set the end.
+2. The **−** and **+** buttons next to each time adjust it by 0.1 seconds. **Space** previews the selection. **0** resets the trim and audio choice.
+3. Clear **Keep audio** to save a silent clip. The player's volume, mute and speed settings do not change the exported file.
+4. Choose **Save a copy** or press **Enter**. Windows re-encodes the selection as an H.264 MP4 with optional AAC audio. Available codecs determine which files can be exported. Press **Esc** during export to cancel it and keep editing.
 
 ## Settings and removal
 

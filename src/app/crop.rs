@@ -19,16 +19,6 @@ impl Aspect {
         Self::Wide,
     ];
 
-    pub fn next(self) -> Self {
-        match self {
-            Self::Free => Self::Square,
-            Self::Square => Self::Classic,
-            Self::Classic => Self::Print,
-            Self::Print => Self::Wide,
-            Self::Wide => Self::Free,
-        }
-    }
-
     pub fn label(self, vertical: bool) -> &'static str {
         match self {
             Self::Free => "Free",

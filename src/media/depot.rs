@@ -159,8 +159,8 @@ impl Depot {
         });
         Self {
             main,
-            nearby: Queue::new("prefetch", 1, wake, |j| image::load(j, |_| {})),
-            thumbnails: Queue::new("thumbnail", 2, wake, |j| image::load(j, |_| {})),
+            nearby: Queue::new("prefetch", 1, wake, image::background),
+            thumbnails: Queue::new("thumbnail", 2, wake, image::background),
             preview_rx,
             photos: Cache::new(56 * MIB, 8),
             thumbs: Cache::new(36 * MIB, 480),
@@ -238,6 +238,8 @@ impl Depot {
             self.neighbors
                 .iter()
                 .filter(|i| ready && missing(i) && !self.attempted.contains(i))
+                // A former selection can become a neighbor mid-decode.
+                .filter(|i| !self.main.is_running(|job| &job.item == *i))
                 .map(|i| Request {
                     item: i.clone(),
                     quality: Quality::Screen(self.edge.min(1920)),
@@ -292,15 +294,6 @@ impl Depot {
     }
     pub fn update(&mut self, canvas: &Canvas) -> bool {
         let mut dirty = false;
-        if let Ok((item, picture)) = self.preview_rx.try_recv()
-            && self.focus.contains(&item)
-            && !self.photos.contains(&item)
-            && let Ok(image) = Image::upload(canvas, picture)
-        {
-            self.preview = Some((item, image));
-            trace("embedded preview");
-            dirty = true;
-        }
         let mut reschedule = false;
         for foreground in [true, false] {
             let loader = if foreground { &self.main } else { &self.nearby };
@@ -310,23 +303,30 @@ impl Depot {
                 if !active && !self.neighbors.contains(&request.item) {
                     continue;
                 }
+                // A stale detail tile may still belong to the current photo
+                // after a pan. Discard its bytes before creating a GPU bitmap.
+                let detail = matches!(request.quality, Quality::Detail(..));
+                if detail && !self.detail_requests.contains(&request) {
+                    continue;
+                }
                 if !foreground {
+                    if self.photos.contains(&request.item) {
+                        continue;
+                    }
                     self.attempted.push(request.item.clone());
                 }
                 let uploaded = result.and_then(|p| Image::upload(canvas, p));
                 if let Err(e) = &uploaded {
                     trace(format_args!("image error {:?}", e.code()));
                 }
-                if matches!(request.quality, Quality::Detail(..)) {
-                    if self.detail_requests.contains(&request) {
-                        self.details.retain(|(old, _)| old.item != request.item);
-                        if let Ok(image) = uploaded {
-                            trace(format_args!("detail {}x{}", image.size.w, image.size.h));
-                            self.details.push((request, image));
-                            dirty = true;
-                        } else {
-                            self.detail_requests.retain(|job| job != &request);
-                        }
+                if detail {
+                    self.details.retain(|(old, _)| old.item != request.item);
+                    if let Ok(image) = uploaded {
+                        trace(format_args!("detail {}x{}", image.size.w, image.size.h));
+                        self.details.push((request, image));
+                        dirty = true;
+                    } else {
+                        self.detail_requests.retain(|job| job != &request);
                     }
                 } else {
                     if active {
@@ -346,11 +346,19 @@ impl Depot {
                         }
                         dirty = true;
                     }
-                    if foreground || !self.photos.contains(&request.item) {
-                        self.photos.put(request.item, uploaded.ok(), &self.focus);
-                    }
+                    self.photos.put(request.item, uploaded.ok(), &self.focus);
                 }
             }
+        }
+        // The full decode and its preview can arrive in the same frame.
+        if let Ok((item, picture)) = self.preview_rx.try_recv()
+            && self.focus.contains(&item)
+            && !self.photos.contains(&item)
+            && let Ok(image) = Image::upload(canvas, picture)
+        {
+            self.preview = Some((item, image));
+            trace("embedded preview");
+            dirty = true;
         }
         if reschedule {
             self.schedule();

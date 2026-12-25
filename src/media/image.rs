@@ -334,19 +334,37 @@ fn quick_scale(
         if bits == 0 || bits > 32 {
             return Err(E_FAIL.into());
         }
-        let stride = (target.w * bits).div_ceil(8);
-        let mut data = vec![0; stride as usize * target.h as usize];
-        tr.CopyPixels(
+        // Decode into the scaler's own source. CreateBitmapFromMemory would
+        // keep a second copy of this intermediate image during every decode.
+        let bitmap = wic.CreateBitmap(target.w, target.h, &format, WICBitmapCacheOnLoad)?;
+        let lock = bitmap.Lock(ptr::null(), WICBitmapLockWrite.0 as u32)?;
+        let stride = lock.GetStride()?;
+        let mut bytes = 0;
+        let mut data = ptr::null_mut();
+        lock.GetDataPointer(&mut bytes, &mut data)?;
+        let row = (target.w * bits).div_ceil(8);
+        if data.is_null()
+            || stride < row
+            || u64::from(stride) * u64::from(target.h - 1) + u64::from(row) > u64::from(bytes)
+        {
+            return Err(E_FAIL.into());
+        }
+        // WIC owns the write-only buffer until the lock is dropped. Use the
+        // raw output parameter so Rust never reads uninitialized pixels.
+        (tr.vtable().CopyPixels)(
+            tr.as_raw(),
             ptr::null(),
             target.w,
             target.h,
             &format,
             WICBitmapTransformRotate0,
             stride,
-            &mut data,
-        )?;
-        wic.CreateBitmapFromMemory(target.w, target.h, &format, stride, &data)?
-            .cast()
+            bytes,
+            data,
+        )
+        .ok()?;
+        drop(lock);
+        bitmap.cast()
     }
 }
 
@@ -477,7 +495,7 @@ fn shell_thumbnail(wic: &IWICImagingFactory, path: &Path, edge: u32) -> Result<P
 fn read_wic(
     wic: &IWICImagingFactory,
     req: &Request,
-    preview: impl FnOnce(Picture),
+    preview: Option<impl FnOnce(Picture)>,
 ) -> Result<Picture> {
     let decoder = open(wic, &req.item.path)?;
     unsafe {
@@ -506,7 +524,8 @@ fn read_wic(
             }
             Quality::Thumb(edge) => pixels(wic, frame.cast()?, edge, 100_000, orient, jpeg)?,
             Quality::Screen(edge) => {
-                if (original.area() > 10_000_000 || req.item.bytes > 3_000_000)
+                if let Some(preview) = preview
+                    && (original.area() > 10_000_000 || req.item.bytes > 3_000_000)
                     && let Ok(src) = frame.GetThumbnail().or_else(|_| decoder.GetPreview())
                     && let Ok(mut p) = pixels(wic, src, 1024, 1_000_000, orient, false)
                 {
@@ -523,6 +542,16 @@ fn read_wic(
 }
 
 pub fn load(req: &Request, preview: impl FnOnce(Picture)) -> Result<Picture> {
+    decode(req, Some(preview))
+}
+
+/// Only a selected photo can display an embedded preview. Neighbors and
+/// thumbnails can skip both the codec query and any intermediate pixels.
+pub fn background(req: &Request) -> Result<Picture> {
+    decode(req, None::<fn(Picture)>)
+}
+
+fn decode(req: &Request, preview: Option<impl FnOnce(Picture)>) -> Result<Picture> {
     let path = &req.item.path;
     let wic = factory()?;
     let ext = extension(path);

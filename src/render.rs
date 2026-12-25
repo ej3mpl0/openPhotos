@@ -1,11 +1,12 @@
 //! The swap chain, video decoder and Direct2D share a single D3D11 device.
 //! All GPU resources are owned and dropped by the window thread.
+pub mod ink;
 use crate::{
     common::trace,
     geometry::{Point, Rect, Size, rect},
 };
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use windows::{
     Win32::{
         Foundation::*,
@@ -45,6 +46,14 @@ pub enum Face {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Font(u16, Face, Align);
 
+struct Label {
+    font: Font,
+    text: Box<str>,
+    width: f32,
+    height: f32,
+    layout: IDWriteTextLayout,
+}
+
 pub struct Canvas {
     pub device: ID3D11Device,
     pub logo: Bitmap,
@@ -57,6 +66,7 @@ pub struct Canvas {
     round: ID2D1StrokeStyle,
     write: IDWriteFactory,
     fonts: RefCell<HashMap<Font, IDWriteTextFormat>>,
+    labels: RefCell<VecDeque<Label>>,
     pixels: Size,
     pub dpi: f32,
 }
@@ -97,6 +107,40 @@ fn rounded(r: Rect, radius: f32) -> D2D1_ROUNDED_RECT {
         rect: bounds(r),
         radiusX: radius,
         radiusY: radius,
+    }
+}
+
+fn round_stroke(factory: &ID2D1Factory) -> Result<ID2D1StrokeStyle> {
+    unsafe {
+        factory.CreateStrokeStyle(
+            &D2D1_STROKE_STYLE_PROPERTIES {
+                startCap: D2D1_CAP_STYLE_ROUND,
+                endCap: D2D1_CAP_STYLE_ROUND,
+                lineJoin: D2D1_LINE_JOIN_ROUND,
+                miterLimit: 10.,
+                ..Default::default()
+            },
+            None,
+        )
+    }
+}
+
+fn image_transform(dest: Rect, size: Size, turns: u8) -> Matrix3x2 {
+    let s = size.turned(turns);
+    let (sx, sy) = (dest.w / s.w as f32, dest.h / s.h as f32);
+    let (a, b, c, d, tx, ty) = match turns % 4 {
+        1 => (0., sy, -sx, 0., dest.right(), dest.y),
+        2 => (-sx, 0., 0., -sy, dest.right(), dest.bottom()),
+        3 => (0., -sy, sx, 0., dest.x, dest.bottom()),
+        _ => (sx, 0., 0., sy, dest.x, dest.y),
+    };
+    Matrix3x2 {
+        M11: a,
+        M12: b,
+        M21: c,
+        M22: d,
+        M31: tx,
+        M32: ty,
     }
 }
 
@@ -206,16 +250,7 @@ impl Canvas {
             trace("swap chain");
             let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let brush = ctx.CreateSolidColorBrush(&color(0xffffff), None)?;
-            let round = factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(
-                &D2D1_STROKE_STYLE_PROPERTIES {
-                    startCap: D2D1_CAP_STYLE_ROUND,
-                    endCap: D2D1_CAP_STYLE_ROUND,
-                    lineJoin: D2D1_LINE_JOIN_ROUND,
-                    miterLimit: 10.,
-                    ..Default::default()
-                },
-                None,
-            )?;
+            let round = round_stroke(&factory)?;
             let mut wait = HANDLE::default();
             if desc.Flags != 0 {
                 let s: IDXGISwapChain2 = swap.cast()?;
@@ -234,6 +269,7 @@ impl Canvas {
                 round,
                 write,
                 fonts: RefCell::default(),
+                labels: RefCell::default(),
                 pixels: Size::default(),
                 dpi,
             };
@@ -298,6 +334,7 @@ impl Canvas {
         }
     }
     pub fn trim(&self) {
+        self.labels.borrow_mut().clear();
         unsafe {
             if let Ok(d) = self.ctx.GetDevice() {
                 d.ClearResources(0);
@@ -425,23 +462,8 @@ impl Canvas {
         }
     }
     fn with_transform(&self, dest: Rect, size: Size, turns: u8, draw: impl FnOnce()) {
-        let s = size.turned(turns);
-        let (sx, sy) = (dest.w / s.w as f32, dest.h / s.h as f32);
-        let (a, b, c, d, tx, ty) = match turns % 4 {
-            1 => (0., sy, -sx, 0., dest.right(), dest.y),
-            2 => (-sx, 0., 0., -sy, dest.right(), dest.bottom()),
-            3 => (0., -sy, sx, 0., dest.x, dest.bottom()),
-            _ => (sx, 0., 0., sy, dest.x, dest.y),
-        };
         unsafe {
-            self.ctx.SetTransform(&Matrix3x2 {
-                M11: a,
-                M12: b,
-                M21: c,
-                M22: d,
-                M31: tx,
-                M32: ty,
-            });
+            self.ctx.SetTransform(&image_transform(dest, size, turns));
             draw();
             self.ctx.SetTransform(&Matrix3x2 {
                 M11: 1.,
@@ -666,8 +688,8 @@ impl Canvas {
             self.ctx.PopAxisAlignedClip();
         }
     }
-    fn font(&self, size: f32, face: Face, align: Align) -> Result<IDWriteTextFormat> {
-        let key = Font((size * 4.).round() as u16, face, align);
+    fn font(&self, key: Font, size: f32) -> Result<IDWriteTextFormat> {
+        let Font(_, face, align) = key;
         let mut cache = self.fonts.borrow_mut();
         if let Some(format) = cache.get(&key) {
             return Ok(format.clone());
@@ -711,20 +733,58 @@ impl Canvas {
             Ok(f)
         }
     }
+    // Video frames and pointer drags redraw the same labels many times.
+    // DirectWrite layouts depend on the box size, not its position or color.
+    fn layout(
+        &self,
+        text: &str,
+        size: f32,
+        face: Face,
+        align: Align,
+        width: f32,
+        height: f32,
+    ) -> Result<IDWriteTextLayout> {
+        let key = Font((size * 4.).round() as u16, face, align);
+        let cacheable = text.len() <= 256;
+        if cacheable
+            && let Some(label) = self.labels.borrow().iter().rev().find(|label| {
+                label.font == key
+                    && label.width == width
+                    && label.height == height
+                    && &*label.text == text
+            })
+        {
+            return Ok(label.layout.clone());
+        }
+        let font = self.font(key, size)?;
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let layout = unsafe { self.write.CreateTextLayout(&wide, &font, width, height)? };
+        if cacheable {
+            let mut labels = self.labels.borrow_mut();
+            if labels.len() == 32 {
+                labels.pop_front();
+            }
+            labels.push_back(Label {
+                font: key,
+                text: text.into(),
+                width,
+                height,
+                layout: layout.clone(),
+            });
+        }
+        Ok(layout)
+    }
     pub fn text(&self, r: Rect, text: &str, size: f32, face: Face, align: Align, c: Color) {
         if r.w < 1. || r.h < 1. || text.is_empty() {
             return;
         }
-        if let Ok(font) = self.font(size, face, align) {
-            let wide: Vec<u16> = text.encode_utf16().collect();
+        if let Ok(layout) = self.layout(text, size, face, align, r.w, r.h) {
             unsafe {
-                self.ctx.DrawText(
-                    &wide,
-                    &font,
-                    &bounds(r),
+                self.ctx.DrawTextLayout(
+                    Vector2 { X: r.x, Y: r.y },
+                    &layout,
                     self.paint(c),
                     D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    DWRITE_MEASURING_MODE_NATURAL,
                 );
             }
         }
@@ -733,15 +793,10 @@ impl Canvas {
         if text.is_empty() {
             return 0.;
         }
-        if let Ok(font) = self.font(size, face, Align::Left) {
-            let wide: Vec<u16> = text.encode_utf16().collect();
-            unsafe {
-                if let Ok(layout) = self.write.CreateTextLayout(&wide, &font, 1e5, 1000.) {
-                    let mut m = DWRITE_TEXT_METRICS::default();
-                    if layout.GetMetrics(&mut m).is_ok() {
-                        return m.widthIncludingTrailingWhitespace;
-                    }
-                }
+        if let Ok(layout) = self.layout(text, size, face, Align::Left, 1e5, 1000.) {
+            let mut m = DWRITE_TEXT_METRICS::default();
+            if unsafe { layout.GetMetrics(&mut m) }.is_ok() {
+                return m.widthIncludingTrailingWhitespace;
             }
         }
         0.

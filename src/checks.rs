@@ -20,6 +20,7 @@ use std::{
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED};
 
+mod editors;
 #[path = "../tools/screenshots.rs"]
 mod screenshots;
 
@@ -184,6 +185,7 @@ fn cropped_exports_match_the_viewer_for_every_exif_tag_and_turn() {
                 target: Target::Clipboard,
                 turns,
                 crop: Some(crop),
+                drawing: Default::default(),
             }
             .run()
             .unwrap();
@@ -223,6 +225,7 @@ fn saving_an_oriented_jpeg_applies_rotation_only_once() {
         target: Target::Replace(item),
         turns: 1,
         crop: None,
+        drawing: Default::default(),
     }
     .run()
     .unwrap();
@@ -288,6 +291,7 @@ fn export_crop_rotation_and_clipboard_preserve_pixels() {
         target: Target::Copy(file.clone()),
         turns: 1,
         crop: None,
+        drawing: Default::default(),
     }
     .run()
     .unwrap();
@@ -306,6 +310,7 @@ fn export_crop_rotation_and_clipboard_preserve_pixels() {
         target: Target::Clipboard,
         turns: 3,
         crop: Some(rect(0., 0., 2. / 3., 1.)),
+        drawing: Default::default(),
     }
     .run()
     .unwrap();
@@ -327,6 +332,7 @@ fn export_crop_rotation_and_clipboard_preserve_pixels() {
         target: Target::Replace(input),
         turns: 3,
         crop: None,
+        drawing: Default::default(),
     }
     .run()
     .unwrap();
@@ -335,6 +341,73 @@ fn export_crop_rotation_and_clipboard_preserve_pixels() {
     };
     assert_eq!(again, data);
     assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
+}
+
+#[test]
+fn drawn_pixels_match_rotation_crop_and_transparency() {
+    use crate::{
+        geometry::pt,
+        render::ink::{Drawing, Stroke, Tool},
+    };
+    let _com = Apartment::init(COINIT_MULTITHREADED).unwrap();
+    let size = Size::new(120, 80);
+    let drawing = Drawing {
+        size,
+        marks: vec![
+            Stroke {
+                tool: Tool::Pen,
+                color: 0xff5100,
+                width: 7.,
+                points: vec![pt(30., 20.), pt(90., 20.)],
+            }
+            .into(),
+            Stroke {
+                tool: Tool::Marker,
+                color: 0xffffff,
+                width: 10.,
+                points: vec![pt(50., 40.)],
+            }
+            .into(),
+        ],
+    };
+    for (turns, x, y) in [(0, 60, 20), (1, 59, 60), (2, 59, 59), (3, 20, 59)] {
+        let crop = rect(0.125, 0.125, 0.75, 0.75);
+        let offset = image::Region::fraction(crop, size.turned(turns));
+        let result = Edit {
+            source: Source::Pixels(size, [5, 6, 9, 255].repeat(size.area() as usize)),
+            target: Target::Clipboard,
+            turns,
+            crop: Some(crop),
+            drawing: drawing.clone(),
+        }
+        .run()
+        .unwrap();
+        let Output::Clipboard { png, .. } = result else {
+            panic!()
+        };
+        let image = image::memory(&png).unwrap();
+        assert_eq!(image.size, offset.size);
+        assert_eq!(
+            pixel(&image, x - offset.x, y - offset.y),
+            &[0, 81, 255, 255]
+        );
+        assert_eq!(pixel(&image, 2, 2), &[5, 6, 9, 255]);
+    }
+    let result = Edit {
+        source: Source::Pixels(size, vec![0; size.area() as usize * 4]),
+        target: Target::Clipboard,
+        turns: 0,
+        crop: None,
+        drawing,
+    }
+    .run()
+    .unwrap();
+    let Output::Clipboard { png, .. } = result else {
+        panic!()
+    };
+    let image = image::memory(&png).unwrap();
+    assert_eq!(pixel(&image, 2, 2), &[0, 0, 0, 0]);
+    assert_eq!(pixel(&image, 50, 40)[3].abs_diff(107), 0);
 }
 
 #[test]
@@ -350,6 +423,7 @@ fn replace_jpeg_and_detect_stale_source() {
         target: Target::Replace(item.clone()),
         turns: 1,
         crop: None,
+        drawing: Default::default(),
     };
     job().run().unwrap();
     assert_eq!(read(&dest).original, before.turned(1));
@@ -391,6 +465,21 @@ fn play_pause_seek_and_reject_corrupt_video() {
     let hwnd = message_sink();
     let canvas = Canvas::with_device(hwnd, 1., crate::render::hardware().unwrap()).unwrap();
     let wake = Wake::new(hwnd);
+    let advance = |player: &mut Player, ms| {
+        let limit = Instant::now() + Duration::from_millis(ms);
+        while Instant::now() < limit {
+            window::messages();
+            player.update(&canvas, Instant::now()).unwrap();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let settle_seek = |player: &mut Player| {
+        let limit = Instant::now() + Duration::from_secs(4);
+        while player.deadline().is_some() {
+            assert!(Instant::now() < limit, "paused seek did not settle");
+            advance(player, 10);
+        }
+    };
     let open = |name| {
         Player::open(
             &fixture(name),
@@ -423,18 +512,43 @@ fn play_pause_seek_and_reject_corrupt_video() {
         player.toggle().unwrap();
         assert!(!player.playing());
         let before = canvas.read(player.frame().unwrap()).unwrap().1;
-        let target = player.duration() * 0.55;
-        player.seek(target).unwrap();
-        let limit = Instant::now() + Duration::from_millis(1200);
-        while Instant::now() < limit {
-            window::messages();
-            player.update(&canvas, Instant::now()).unwrap();
-            std::thread::sleep(Duration::from_millis(10));
+        let duration = player.duration();
+        let target = duration * 0.55;
+        for i in 1..=24 {
+            player.seek(target * i as f64 / 24.).unwrap();
+            advance(&mut player, 10);
         }
+        settle_seek(&mut player);
         let after = canvas.read(player.frame().unwrap()).unwrap().1;
         assert!(before != after, "paused seek did not update {name}");
         assert!((player.position() - target).abs() < 0.35);
         assert!(!player.playing());
+
+        // A paused scrub to 100% should show the last frame. Starting a
+        // trimmed preview immediately afterwards must honor its in-point.
+        player.seek(duration).unwrap();
+        settle_seek(&mut player);
+        assert!(player.ended && !player.playing());
+        assert_eq!(player.position(), duration);
+        assert!(canvas.read(player.frame().unwrap()).unwrap().1 != after);
+        player.seek(target).unwrap();
+        player.toggle().unwrap();
+        advance(&mut player, 450);
+        assert!(player.playing() && player.position() > target);
+
+        // At natural EOF the engine may still have its play flag set.
+        // Seek back and check the clock remains stopped until a single Play.
+        player.seek(duration - 0.2).unwrap();
+        let limit = Instant::now() + Duration::from_secs(3);
+        while !player.ended {
+            assert!(Instant::now() < limit, "no end event for {name}");
+            advance(&mut player, 20);
+        }
+        player.seek(target).unwrap();
+        settle_seek(&mut player);
+        advance(&mut player, 350);
+        assert!(!player.playing() && !player.ended);
+        assert!((player.position() - target).abs() < 0.15);
         player.toggle().unwrap();
         assert!(player.playing());
     }

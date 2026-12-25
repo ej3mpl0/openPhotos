@@ -1,5 +1,5 @@
 # OpenPhotos Privacy Policy
-Published by Ejemplo · December 19, 2026
+Published by Ejemplo · December 25, 2026
 
 OpenPhotos is a local photo and video viewer for Windows. It works offline without an account. It has no ads, analytics or tracking. OpenPhotos does not upload your files, sell your information or send your viewing history to the publisher.
 
@@ -10,6 +10,8 @@ When you open a file or folder, OpenPhotos reads the folder contents, nearby med
 When you paste, the app reads the relevant image, file or text from the Windows clipboard. When you copy, it places the selected image, video frame, path or text on the clipboard.
 
 ## What stays on your device
+
+The photo editor and video trimmer process media on your PC. When you save a copy, OpenPhotos writes a temporary file in the destination folder and moves it to the name you chose once the export finishes. A video clip includes audio if the source has audio and you leave **Keep audio** selected. Outside the editor, replacing a rotated photo requires confirmation.
 
 OpenPhotos stores preferences, window position, favorite file paths and up to eight recent paths in `openphotos.ini`. Recent history is on by default. You can see recent items on the home screen and favorites with **Ctrl+L**. In-memory previews are released when the app closes.
 

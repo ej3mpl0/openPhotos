@@ -21,14 +21,21 @@ for (const [family, face, variant] of [
   }
 }
 
+// Keep the names of the native renders stable for the guide. The Store
+// gallery is numbered by display order, matching the localized captions.
 const items = [
   ['01-viewer', 'Photos and videos\nin one window', 'Your photos and videos, together.'],
-  ['02-gallery', 'Find your favorites in any folder', 'Every folder is a gallery.'],
+  ['11-draw', 'Draw on a photo and save a copy', 'Point out the details.'],
+  ['05-video', 'Jump back or forward ten seconds', 'Replay the moment.'],
+  ['10-trim', 'Pick the start and end of your clip', 'Keep your favorite part.'],
   ['03-compare', 'Compare two photos\nwith synchronized zoom', 'Two shots. One keeper.'],
   ['04-crop', 'Crop a copy and keep the original', 'Find the right frame.'],
-  ['05-video', 'Pause the video and save a frame', 'Keep the moment.'],
+  ['02-gallery', 'Find your favorites in any folder', 'Every folder is a gallery.'],
+  ['09-speed', 'Choose a speed or go straight back to 1×', 'Watch at your own pace.'],
   ['06-home', 'Open a file, drop a folder\nor paste a screenshot', 'Your photos stay on your PC.']
 ]
+const gallery = items.findIndex(([name]) => name === '02-gallery')
+const home = items.findIndex(([name]) => name === '06-home')
 
 const width = 2560, height = 1440, base = 1672, scale = width / base
 const sheet = () => createCanvas(width, height)
@@ -206,11 +213,11 @@ function studioScene(index, withTitle) {
   }
   if (first) {
     coverWindow(g, images[index], withTitle)
-  } else if (index === 1 || index === 5) {
-    const top = withTitle ? (index === 1 ? 163 : 180) : 73
+  } else if (index === gallery || index === home) {
+    const top = withTitle ? (index === gallery ? 163 : 180) : 73
     const w = withTitle ? 1190 : 1272
     const x = (base - w) / 2
-    windowFrame(g, images[index === 1 ? 0 : 1], x-56, top, w)
+    windowFrame(g, images[index === gallery ? 0 : gallery], x-56, top, w)
     windowFrame(g, images[index], x+56, top+53, w)
   } else {
     const w = withTitle ? 1232 : 1376
@@ -231,21 +238,21 @@ function nightScene(index) {
   g.shadowBlur = 14
   g.fillText(items[index][2], base/2, 147)
   g.shadowColor = 'transparent'
-  // Keep the crop / playback controls visible even in the close-up layout.
-  const tall = index < 3 || index === 5
+  // Keep the editing and playback controls in frame.
+  const tall = ['01-viewer', '02-gallery', '03-compare', '06-home'].includes(items[index][0])
   const w = tall ? 1504 : 1240
   windowFrame(g, images[index], (base - w)/2, tall ? 251 : 207, w, 23)
   return c
 }
 
 for (const [i, [name]] of items.entries()) {
-  const file = name + '.png'
+  const file = String(i + 1).padStart(2, '0') + name.slice(2) + '.png'
   const first = studioScene(i, true)
   const second = nightScene(i)
   const plain = studioScene(i, false)
   for (const [n, c] of [first, second, plain].entries()) await save(c, path.join(out, sub[n], file))
-  await copyFile(path.join(screens, file), path.join(out, sub[3], file))
-  if (docs && i < 5) await jpg(plain, path.join(docs, name + '.jpg'), i ? 1088 : 1600)
+  await copyFile(path.join(screens, name + '.png'), path.join(out, sub[3], file))
+  if (docs) await jpg(plain, path.join(docs, name + '.jpg'), i ? 1088 : 1600)
   console.log(file)
 }
 const hero = createCanvas(1920, 1080)

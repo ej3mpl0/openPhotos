@@ -15,16 +15,23 @@ use windows::{
         Foundation::*,
         Graphics::{Direct3D11::*, Dxgi::Common::*},
         Media::MediaFoundation::*,
-        System::{Com::*, LibraryLoader::*},
+        System::{
+            Com::{StructuredStorage::*, *},
+            LibraryLoader::*,
+        },
     },
     core::{BSTR, Error, HRESULT, Interface, PCWSTR, Result, implement, s, w},
 };
+
+mod strip;
+pub(super) use strip::preview_frames;
 
 // Avoid a load-time mfplat.dll dependency, including on Windows N installations.
 type Startup = unsafe extern "system" fn(u32, u32) -> HRESULT;
 type Shutdown = unsafe extern "system" fn() -> HRESULT;
 type Manager = unsafe extern "system" fn(*mut u32, *mut Option<IMFDXGIDeviceManager>) -> HRESULT;
 type Attributes = unsafe extern "system" fn(*mut Option<IMFAttributes>, u32) -> HRESULT;
+type MediaType = unsafe extern "system" fn(*mut Option<IMFMediaType>) -> HRESULT;
 type OpenFile = unsafe extern "system" fn(
     MF_FILE_ACCESSMODE,
     MF_FILE_OPENMODE,
@@ -38,6 +45,7 @@ struct Api {
     shutdown: Shutdown,
     manager: Manager,
     attributes: Attributes,
+    media_type: MediaType,
     file: OpenFile,
 }
 
@@ -59,9 +67,31 @@ impl Api {
                 shutdown: function!("MFShutdown", Shutdown),
                 manager: function!("MFCreateDXGIDeviceManager", Manager),
                 attributes: function!("MFCreateAttributes", Attributes),
+                media_type: function!("MFCreateMediaType", MediaType),
                 file: function!("MFCreateFile", OpenFile),
             })
         }
+    }
+
+    fn attributes(&self, count: u32) -> Result<IMFAttributes> {
+        let mut attributes = None;
+        unsafe { (self.attributes)(&mut attributes, count).ok()? };
+        attributes.ok_or_else(|| Error::from(E_FAIL))
+    }
+
+    unsafe fn open(&self, file: PCWSTR) -> Result<IMFByteStream> {
+        let mut stream = None;
+        unsafe {
+            (self.file)(
+                MF_ACCESSMODE_READ,
+                MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                MF_FILEFLAGS_ALLOW_WRITE_SHARING,
+                file,
+                &mut stream,
+            )
+            .ok()?;
+        }
+        stream.ok_or_else(|| Error::from(E_FAIL))
     }
 }
 
@@ -180,6 +210,7 @@ pub struct Player {
     pub ended: bool,
     frames: u64,
     play_requested: bool,
+    pending_seek: Option<f64>,
     seek_until: Option<Instant>,
     opened: Instant,
     next_tick: Instant,
@@ -217,9 +248,7 @@ impl Player {
             manager.ResetDevice(&canvas.device, token)?;
             let factory: IMFMediaEngineClassFactory =
                 CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
-            let mut attributes = None;
-            (api.attributes)(&mut attributes, 4).ok()?;
-            let attributes = attributes.ok_or_else(|| Error::from(E_FAIL))?;
+            let attributes = api.attributes(4)?;
             let (send, events) = mpsc::channel();
             let notify: IMFMediaEngineNotify = Notify { events: send, wake }.into();
             attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
@@ -229,16 +258,7 @@ impl Player {
                 DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
             )?;
             let file = wide(path);
-            let mut stream = None;
-            (api.file)(
-                MF_ACCESSMODE_READ,
-                MF_OPENMODE_FAIL_IF_NOT_EXIST,
-                MF_FILEFLAGS_ALLOW_WRITE_SHARING,
-                PCWSTR(file.as_ptr()),
-                &mut stream,
-            )
-            .ok()?;
-            let stream = stream.ok_or_else(|| Error::from(E_FAIL))?;
+            let stream = api.open(PCWSTR(file.as_ptr()))?;
             let now = Instant::now();
             let player = Self {
                 engine: factory.CreateInstance(0, &attributes)?,
@@ -247,6 +267,7 @@ impl Player {
                 ended: false,
                 frames: 0,
                 play_requested: true,
+                pending_seek: None,
                 seek_until: None,
                 opened: now,
                 next_tick: now,
@@ -266,13 +287,17 @@ impl Player {
     }
     pub fn toggle(&mut self) -> Result<()> {
         unsafe {
-            if self.play_requested && !self.ended {
+            let finished =
+                self.ended || self.seek_until.is_none() && self.engine.IsEnded().as_bool();
+            if self.play_requested && !finished {
                 self.engine.SetAutoPlay(false)?;
                 self.engine.Pause()?;
                 self.play_requested = false;
             } else {
-                if self.ended {
-                    self.seek(0.)?;
+                if let Some(time) = self.pending_seek.take() {
+                    self.seek_now(if time >= self.duration() { 0. } else { time })?;
+                } else if finished {
+                    self.seek_now(0.)?;
                 }
                 self.engine.Play()?;
                 self.play_requested = true;
@@ -286,17 +311,67 @@ impl Player {
         if t.is_finite() { t.max(0.) } else { 0. }
     }
     pub fn position(&self) -> f64 {
-        unsafe { self.engine.GetCurrentTime().max(0.).min(self.duration()) }
+        if let Some(time) = self.pending_seek {
+            time
+        } else if self.ended {
+            self.duration()
+        } else {
+            unsafe { self.engine.GetCurrentTime().max(0.).min(self.duration()) }
+        }
     }
     pub fn seek(&mut self, time: f64) -> Result<()> {
         let duration = self.duration();
-        if duration == 0. {
+        if duration == 0. || !time.is_finite() {
             return Ok(());
         }
-        unsafe {
-            self.engine.SetCurrentTime(time.clamp(0., duration))?;
+        let time = time.clamp(0., duration);
+        // Consume only the latest pointer position at the next video tick.
+        // The slider itself reflects the request immediately, even in pause.
+        if self.ended {
+            return self.seek_now(time);
         }
-        self.ended = false;
+        self.pending_seek = Some(time);
+        Ok(())
+    }
+    fn frame_duration(&self) -> Option<f64> {
+        let ex: IMFMediaEngineEx = self.engine.cast().ok()?;
+        unsafe {
+            for stream in 0..ex.GetNumberOfStreams().ok()? {
+                let Ok(mut value) = ex.GetStreamAttribute(stream, &MF_MT_FRAME_RATE) else {
+                    continue;
+                };
+                let rate = PropVariantToUInt64(&value);
+                let _ = PropVariantClear(&mut value);
+                if let Ok(rate) = rate {
+                    let (num, den) = (rate >> 32, rate as u32);
+                    if num != 0 && den != 0 {
+                        return Some(den as f64 / num as f64);
+                    }
+                }
+            }
+        }
+        None
+    }
+    fn seek_now(&mut self, time: f64) -> Result<()> {
+        unsafe {
+            // End of stream stops presentation without necessarily pausing
+            // the media clock. Seeking back must not silently resume audio.
+            if self.ended || self.engine.IsEnded().as_bool() {
+                self.engine.SetAutoPlay(false)?;
+                self.engine.Pause()?;
+                self.play_requested = false;
+            }
+            // Some codecs (notably WMV) return EOF with no frame when
+            // asked for duration itself. Decode the last sample instead.
+            let end = !self.play_requested && time >= self.duration();
+            let target = if end {
+                (time - self.frame_duration().unwrap_or(1. / 30.)).max(0.)
+            } else {
+                time
+            };
+            self.engine.SetCurrentTime(target)?;
+            self.ended = end;
+        }
         self.seek_until = Some(Instant::now() + Duration::from_secs(2));
         self.next_tick = Instant::now();
         Ok(())
@@ -331,7 +406,11 @@ impl Player {
         self.surface.as_ref().map(|s| s.size)
     }
     pub fn deadline(&self) -> Option<Instant> {
-        if self.playing() || self.seek_until.is_some() || self.frames == 0 {
+        if self.pending_seek.is_some()
+            || self.seek_until.is_some()
+            || self.frames == 0
+            || self.playing()
+        {
             Some(self.next_tick)
         } else {
             None
@@ -352,15 +431,15 @@ impl Player {
                     ));
                 }
                 MF_MEDIA_ENGINE_EVENT_ERROR => return Err(E_FAIL.into()),
-                MF_MEDIA_ENGINE_EVENT_ENDED => {
+                MF_MEDIA_ENGINE_EVENT_ENDED if unsafe { self.engine.IsEnded().as_bool() } => {
                     self.ended = true;
                     self.play_requested = false;
                     self.seek_until = None;
                 }
-                MF_MEDIA_ENGINE_EVENT_PLAYING => {
+                MF_MEDIA_ENGINE_EVENT_PLAYING if self.play_requested => {
                     self.ended = false;
                 }
-                MF_MEDIA_ENGINE_EVENT_SEEKED => {
+                MF_MEDIA_ENGINE_EVENT_SEEKED if self.seek_until.is_some() => {
                     self.seek_until = Some(now + Duration::from_millis(450));
                 }
                 _ => {}
@@ -370,12 +449,16 @@ impl Player {
         {
             return Err(E_FAIL.into());
         }
-        if self.seek_until.is_some_and(|until| now >= until) {
-            self.seek_until = None;
-        }
         if !dirty && self.deadline().is_none_or(|t| t > now) {
             return Ok(false);
         }
+        if self.seek_until.is_some_and(|until| now >= until) {
+            self.seek_until = None;
+        }
+        // A paused Media Engine can wait for TransferVideoFrame before
+        // signalling SEEKED. Drain the previous frame before submitting
+        // another seek, otherwise the thumb can stop on the wrong image.
+        let ready = self.seek_until.is_none() || !unsafe { self.engine.IsSeeking().as_bool() };
         self.next_tick = now + Duration::from_millis(if self.surface.is_some() { 8 } else { 100 });
         let Some(s) = &self.surface else {
             return Ok(dirty);
@@ -403,6 +486,12 @@ impl Player {
                 self.seek_until = None;
                 dirty = true;
             }
+        }
+        if ready && let Some(time) = self.pending_seek.take() {
+            if let Err(e) = self.seek_now(time) {
+                trace(format_args!("video seek error {:?}", e.code()));
+            }
+            dirty = true;
         }
         Ok(dirty)
     }

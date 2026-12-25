@@ -2,12 +2,14 @@
 
 Visor local de fotos y vídeos para Windows. Desde la versión 1.0.1, la interfaz está en inglés. Puedes instalarlo para tu usuario o ejecutar **OpenPhotos.exe** directamente. Si usas la edición portátil y vas a asociarla con tipos de archivo, guarda el ejecutable en una carpeta estable.
 
+En OpenPhotos 1.1.0, pulsa **Ctrl+E** para editar una foto o recortar un vídeo. Ambos editores guardan una copia. Durante la reproducción, pulsa **V** para elegir la velocidad o **Mayús+V** para volver a 1×.
+
 ## Para empezar
 
 - Arrastra un archivo o una carpeta a la ventana. También puedes pulsar **Ctrl+O** para abrir un archivo, **Ctrl+Mayús+O** para abrir una carpeta o **Ctrl+V** para pegar una captura.
 - Usa **←** y **→** para recorrer la carpeta. Pulsa **G** para ver la galería. Puedes buscar por nombre, cambiar el orden y filtrar fotos, vídeos o favoritos.
 - Con la rueda amplías el punto bajo el cursor. Arrastra para desplazar la imagen. Si prefieres pasar de foto con la rueda, actívalo en **Settings**. **Ctrl+rueda** seguirá haciendo zoom.
-- Haz clic en el icono de OpenPhotos para volver al inicio. **F1** abre la ayuda y **Esc** sale del modo activo o cierra la ventana.
+- Pulsa el icono de la casa, arriba a la izquierda, para volver al inicio. **F1** abre la ayuda y **Esc** sale del modo activo o cierra la ventana.
 
 ## Atajos
 
@@ -24,11 +26,12 @@ Visor local de fotos y vídeos para Windows. Desde la versión 1.0.1, la interfa
 | Ver al 100 % | 1 |
 | Alternar entre ajuste y tamaño real | Clic central |
 | Acercar o alejar | +, − |
-| Pantalla completa | Doble clic o F11 |
+| Pantalla completa | F11 o el botón de pantalla completa. En fotos también puedes hacer doble clic. |
 | Cambiar el fondo oscuro, blanco o de cuadros | B |
 | Comparar dos fotos | C |
 | Girar a la derecha o a la izquierda | R, Mayús+R |
-| Recortar | X |
+| Editar una foto o recortar un vídeo | Ctrl+E |
+| Abrir directamente el recorte de foto o vídeo | X |
 | Copiar una imagen, recorte o fotograma | Ctrl+C |
 | Guardar una copia PNG o JPEG | Ctrl+Mayús+S |
 | Guardar un giro sobre el original, previa confirmación | Ctrl+S |
@@ -46,24 +49,36 @@ Visor local de fotos y vídeos para Windows. Desde la versión 1.0.1, la interfa
 
 Pulsa **C**. La foto izquierda queda fija y las flechas cambian la derecha. El zoom y el desplazamiento están vinculados. **C** o **Esc** vuelve a la vista individual.
 
-### Recortar y guardar
+### Editar una foto
 
-Pulsa **X**. Mueve la selección arrastrando el interior y cambia su tamaño desde los bordes. Arrastra fuera de la selección para dibujar otra. Las teclas **1 a 5** eligen recorte libre, cuadrado, 4:3, 3:2 o 16:9. **R** intercambia ancho y alto en los formatos rectangulares. **0** selecciona la imagen completa. **Intro** guarda una copia y **Esc** cancela.
+Abre una imagen fija y pulsa **Edit** o **Ctrl+E**. Puedes pasar de **Draw** a **Crop** y volver sin perder los trazos.
 
-Para conservar el archivo y sus metadatos originales, usa **Save a copy**. Las copias contienen la imagen visible con el giro y recorte aplicados. El zoom no recorta la imagen. **Ctrl+S** permite sustituir un JPEG, PNG, BMP o TIFF de una sola página tras girarlo. Se vuelve a codificar la imagen, lo que puede afectar a la calidad de un JPEG. Para vídeos y animaciones se exporta una imagen fija.
+- En **Draw** (**D**), elige el lápiz (**B**), el subrayador (**M**), la flecha (**A**), el rectángulo o la elipse. Ajusta el color y el grosor y arrastra sobre la foto. La goma (**E**) borra trazos completos. Usa la rueda para ampliar, **H** para desplazarte y **F** para ajustar la imagen a la ventana.
+- En **Crop** (**X**), arrastra para dibujar una selección. Muévela desde el interior o cambia su tamaño desde los bordes o las esquinas. Las teclas **1 a 5** eligen recorte libre, cuadrado, 4:3, 3:2 o 16:9. **R** intercambia ancho y alto en los formatos rectangulares. **0** restablece el recorte. La flecha circular gira la foto junto con los trazos.
+- Usa **Ctrl+Z** para deshacer y **Ctrl+Y** o **Ctrl+Mayús+Z** para rehacer. **Ctrl+C** copia la imagen editada. Pulsa **Intro** o **Ctrl+S** para guardar una copia PNG o JPEG con el dibujo, el giro y el recorte a la resolución de origen. **Esc** pide confirmación si hay cambios sin guardar.
+
+El zoom no afecta al área exportada. Conserva el original para mantener sus metadatos. Fuera del editor, **Ctrl+S** permite sustituir un JPEG, PNG, BMP o TIFF de una sola página tras confirmar el giro. Volver a codificar un JPEG puede reducir su calidad. De una animación se guarda un fotograma fijo.
 
 ### Vídeos
 
 | Acción | Teclas |
 | --- | --- |
-| Pausar o continuar | Espacio o clic sobre el vídeo |
+| Pausar o continuar | Espacio o clic sobre el vídeo. Dos clics rápidos pausan y reanudan la reproducción. |
 | Avanzar o retroceder 5 segundos | Ctrl+→, Ctrl+← |
 | Variar el volumen | Ctrl+↑, Ctrl+↓ |
 | Silenciar o activar el sonido | M |
-| Cambiar velocidad | V |
+| Elegir una velocidad entre 0,5× y 2× | V, luego ↑ o ↓ e Intro |
+| Volver a la velocidad normal (1×) | Mayús+V |
 | Repetir el vídeo | L |
 
-También puedes arrastrar la barra de tiempo, ampliar un fotograma y copiarlo o guardarlo. En una presentación, el vídeo termina antes de pasar al siguiente archivo. Al minimizar, OpenPhotos pausa el vídeo y las animaciones. Al restaurar, continúa si se estaban reproduciendo.
+Los botones a los lados de **Play** retroceden o avanzan **10 segundos**. Para cambiar de archivo, usa las flechas laterales o la tira de miniaturas. Arrastra la barra de tiempo para buscar un fotograma. Pulsa el botón de velocidad y elige **1× Normal** para volver directamente a la velocidad normal. **Ctrl+C** copia un fotograma y **Ctrl+Mayús+S** lo guarda como imagen. En una presentación, el vídeo termina antes de pasar al siguiente archivo. Al minimizar, la reproducción se pausa hasta que restaures la ventana.
+
+### Recortar un vídeo
+
+1. Pulsa **Trim** o **Ctrl+E**. Arrastra los extremos del tramo resaltado. También puedes colocar el cursor de reproducción en un punto y pulsar **I** para marcar el inicio u **O** para marcar el final.
+2. Los botones **−** y **+** junto a cada tiempo lo ajustan en pasos de 0,1 segundos. **Espacio** reproduce la selección y **0** restablece el recorte y la opción de audio.
+3. Desmarca **Keep audio** para guardar el vídeo sin sonido. El volumen, el silencio y la velocidad del reproductor no afectan al archivo exportado.
+4. Pulsa **Save a copy** o **Intro**. Windows vuelve a codificar el tramo como MP4 con vídeo H.264 y audio AAC opcional. Los formatos que puedes exportar dependen de los códecs instalados. Pulsa **Esc** durante la exportación para cancelarla y seguir editando.
 
 ## Preferencias y privacidad
 

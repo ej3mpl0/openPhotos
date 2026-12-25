@@ -3,43 +3,48 @@
   "locale": "en-US",
   "category": "Photo + video",
   "subcategory": "None",
-  "short": "Browse photos and videos in your folders. Compare two shots at the same zoom, crop a copy, or save a frame from a video. No account or library import required.",
-  "description": "Open a photo and use the arrow keys to see the rest of the folder. OpenPhotos keeps your photos and videos together, right where you saved them.\n\nChoosing between two similar shots? Press C to pin the first one on the left. Browse the others on the right, then zoom in on the same detail in both photos. Press A to mark your favorite.\n\nPress G to see the folder as a gallery. Search by file name or filter by photos, videos or favorites. You can also see favorites from different folders together.\n\nDrag to crop a photo and save a separate copy. If the moment you want is in a video, pause and save a frame. To view a screenshot, paste it straight from the clipboard.\n\nOpenPhotos is an open-source Windows viewer. It works offline and stores preferences on your PC. Some formats, including HEIC, RAW and HEVC, may need additional Windows codecs.\n\nPress F1 to see the keyboard shortcuts.",
+  "short": "Browse a folder, compare shots and draw on photos. Trim a video or save a frame without importing your files. OpenPhotos works offline.",
+  "description": "Open a photo and use the arrow keys to see the rest of the folder. OpenPhotos keeps photos and videos together, right where you saved them.\n\nWant to point out a detail? Choose Edit to draw on a photo, highlight a section or add an arrow. You can crop and rotate the image with your marks in place, then save a PNG or JPEG copy.\n\nTo keep part of a video, choose Trim. Drag the handles on the timeline, preview the selection and save a new MP4 with or without sound. During playback you can jump ten seconds in either direction, choose a speed or save a still frame.\n\nPress C to compare two shots side by side. Zoom in on the same detail in both photos and press A to mark your favorite. Press G to search the folder by file name or filter by photos, videos and favorites.\n\nOpenPhotos is an open-source Windows app. It works offline without an account or a library import. Video playback and export depend on Windows codecs. Some HEIC, RAW and HEVC files may need additional codecs.\n\nPress F1 for keyboard shortcuts.",
   "features": [
-    "View photos and play videos in the same window",
-    "Browse folders as galleries and search by file name",
-    "See favorites from multiple folders together",
+    "Browse photos and videos in the same window",
+    "Draw with a pen or highlighter and add arrows, rectangles and ellipses",
+    "Undo, redo or erase individual marks",
+    "Crop and rotate marked-up photos, then save a JPEG or PNG copy",
+    "Preview a selection and save a new MP4 with or without audio",
+    "Jump back or forward 10 seconds and choose a speed from 0.5× to 2×",
+    "Copy a video frame or save it as an image",
     "Compare two photos with linked zoom and pan",
-    "Crop freely or choose a square, 4:3, 3:2 or 16:9 frame",
-    "Save a JPEG or PNG copy of a photo or video frame",
-    "Adjust playback speed, volume and looping",
-    "Start a full-screen slideshow",
-    "Play animated GIFs and WebPs",
-    "Check camera settings, dimensions and file details",
-    "Paste a screenshot, image or file from the clipboard",
-    "Turn recent file history on or off"
+    "Search by file name or filter the gallery by media type",
+    "See favorites from multiple folders together",
+    "Paste an image or file from the clipboard",
+    "Play animated GIFs and WebPs or start a full-screen slideshow",
+    "Check dimensions, camera settings and file details",
+    "Clear or disable recent file history"
   ],
-  "whatsNew": "OpenPhotos now encrypts saved paths to recent files and favorites for your Windows account. The viewer, keyboard help and settings are in English. On Windows 11, the window has native rounded corners.",
+  "whatsNew": "OpenPhotos 1.1.0\n\n• Mark up photos with a pen, highlighter, arrows and shapes. Undo, crop or rotate your edits and save a separate copy.\n• Trim a video on the thumbnail timeline. Preview your selection and save an MP4 with or without sound.\n• Jump back or forward 10 seconds beside Play. Choose a speed from the menu or press Shift+V to return to 1×.\n• Click the video to pause and resume, even in quick succession. Use F11 for full screen.\n• The viewer has a simpler toolbar, a clearer Rotate button, a heart for favorites and wider resize areas at the edges and corners.",
   "keywords": [
     "photo viewer",
-    "image gallery",
     "video player",
+    "annotate photos",
+    "trim video",
     "compare photos",
     "crop images",
-    "save video frames",
-    "GIF viewer"
+    "save video frames"
   ],
   "captions": [
-    "Browse a photo folder using the filmstrip at the bottom of the viewer.",
-    "Search by name or filter the gallery to see photos, videos or favorites.",
-    "Pin a shot on the left and zoom in on the same detail in both photos.",
-    "Choose the framing and save a cropped copy, keeping the original intact.",
-    "Pause a video to copy or save a still frame.",
-    "Open a file, drop a folder or paste an image from the clipboard."
+    "Browse the folder from the filmstrip and mark a favorite with the heart.",
+    "Point out a detail with an arrow or a shape and save a separate copy.",
+    "Use the controls beside Play to jump back or forward 10 seconds.",
+    "Drag the ends of the clip to select the part to preview and save as an MP4.",
+    "Compare two photos side by side with linked zoom and pan.",
+    "Choose a crop ratio and check the framing before saving a copy.",
+    "Search a folder by file name or filter the gallery by photos, videos or favorites.",
+    "Pick a playback speed from 0.5× to 2× or choose Normal to return to 1×.",
+    "Open a file or folder, drop it on the window or paste an image from the clipboard."
   ],
   "minimum": [
     "Windows 10 version 2004 (build 19041) or later, x64",
-    "Video playback requires Windows Media Foundation and compatible codecs",
+    "Video playback and trimming require Windows media components and compatible codecs. Clips export as H.264 MP4 with optional AAC audio.",
     "Some HEIC, AVIF, RAW and HEVC files require additional Windows codecs"
   ],
   "hardware": [
@@ -75,6 +80,6 @@
   "privacyAnswer": "Yes, my product uses personal information",
   "privacy": "https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md",
   "license": "https://github.com/ej3mpl0/openPhotos/blob/main/LICENSE",
-  "capability": "OpenPhotos is a native Rust Win32 desktop app packaged as MSIX. It uses runFullTrust to run the desktop executable, read files in the folder the user opens, display media with Direct2D, Direct3D and Media Foundation, and use Windows file dialogs, the clipboard and the Recycle Bin. File changes are user initiated. It runs under the current user, requests no elevation, installs no services and leaves default app choices to Windows and the user.",
-  "certification": "The app and its help are in English. No sign-in, purchase, subscription or network connection is required to view local media. Use a disposable folder containing two or more JPEG or PNG files and an H.264 MP4.\n\n1. Select Open file and choose a photo. Use the arrow keys to browse.\n2. Press G to view the gallery. Open a photo, then press C to compare it with another. Press Esc to return.\n3. Press X, adjust the crop and select Save a copy. Choose a writable location.\n4. Open the MP4. Press Space to pause or resume. Ctrl+Shift+S saves a still frame.\n5. Press F1 for keyboard shortcuts. Settings includes controls for recent files and a link to the privacy policy.\n\nPlayback depends on installed Windows codecs. OpenPhotos accesses local files and their metadata and uses Windows Data Protection to encrypt recent and favorite paths locally for the current user. It does not send media or viewing history to the publisher. The MSIX declares file associations and leaves default app choices to the user."
+  "capability": "OpenPhotos is a native Win32 desktop app packaged as MSIX. Its only executable, OpenPhotos.exe, uses Windows.FullTrustApplication. It needs runFullTrust to run with the current user's permissions.\n\nWhen the user opens a file, OpenPhotos uses Win32 APIs to read and monitor the selected folder, list supported media, show thumbnails and compare nearby files. It uses Direct2D and Direct3D for rendering and Windows media components for playback, preview and video export.\n\nThe user chooses when to save, rename or move files to or from the Recycle Bin. The editors write a separate copy at a user-selected location. The app does not request administrator privileges, install services or drivers, or send media or viewing history to the publisher. Windows manages the file associations.",
+  "certification": "OpenPhotos 1.1.0 is a Windows x64 desktop app with an English interface. No account, payment, sign-in or network connection is required. Test with two JPEG or PNG photos and a local H.264 MP4 with AAC audio in a writable folder.\n\n1. Choose Open file and select a photo. Browse with the arrow keys. Press A to toggle the heart. Press C to compare two images, then Esc to return.\n2. Select Edit or press Ctrl+E. Draw a stroke, add an arrow, undo and redo. Choose Crop, adjust the selection and select Save a copy. Pick a new filename and verify the source is unchanged.\n3. Open the MP4. Click the video to pause and resume. Try the ten-second skips and the speed menu. Shift+V returns to normal speed. F11 toggles full screen.\n4. Choose Trim. Move the start and end handles, preview with Space and select Save a copy. Open the resulting MP4. Clear Keep audio before saving to test a silent clip.\n5. Press F1 for shortcuts. Settings includes recent-file controls and a link to the privacy policy.\n\nPlayback and H.264/AAC export depend on Windows media components. The app reads local media and metadata. Recent and favorite paths are protected locally with Windows Data Protection for the current user. This update uses the same package identity and runFullTrust capability as version 1.0.2."
 }
