@@ -196,86 +196,39 @@ impl Layout {
         rect(x, self.image.cy() - 22., 40., 44.)
     }
     pub fn new(app: &App, screen: Rect) -> Self {
-        let (w, h) = (screen.w, screen.h);
-        let immersive = app.fullscreen && app.mode == Mode::View;
-        let editing = app.in_editor();
-        let show = editing || !immersive || app.controls;
-        let top_h = if show { TOP } else { 0. };
-        let view = app.mode == Mode::View;
-        let video = app.catalog.current().is_some_and(|item| item.video) && app.error.is_none();
-        let strip_h = if view
-            && app.prefs.strip
-            && app.catalog.len() > 1
-            && show
-            && !editing
-            && !immersive
-            && h >= 500.
-        {
-            78.
-        } else {
-            0.
-        };
-        let bar_h = if !view || !show {
-            0.
-        } else if app.trim.is_some() {
-            118.
-        } else if app.photo.is_some() {
-            if w < 1020. && !app.cropping() {
-                103.
-            } else {
-                62.
-            }
-        } else if video {
-            74.
-        } else {
-            54.
-        };
-        let panel_w = if app.info && view && !editing {
-            (w * 0.32).clamp(244., 312.)
-        } else {
-            0.
-        };
-        let top = rect(0., 0., w, top_h);
-        let footer = rect(0., h - bar_h, w, bar_h);
-        let strip = rect(0., footer.y - strip_h, w, strip_h);
-        let stage = if immersive && !editing {
-            rect(0., 0., w - panel_w, h)
-        } else {
-            rect(0., top_h, w - panel_w, (strip.y - top_h).max(1.))
-        };
-        let side = rect(w - panel_w, top_h, panel_w, strip.y - top_h);
-        let (image, pinned) = if app.compare.is_some() && view {
-            let half = ((stage.w - 1.) * 0.5).floor();
-            (
-                rect(stage.x + half + 1., stage.y, stage.w - half - 1., stage.h),
-                rect(stage.x, stage.y, half, stage.h),
-            )
-        } else {
-            (stage, Rect::default())
-        };
-        let grid_y = TOP + if w >= 860. { 110. } else { 145. };
-        let area = rect(PAD, grid_y, w - 2. * PAD, (h - grid_y - 10.).max(1.));
-        let cols = ((area.w + 12.) / (app.prefs.tile as f32 + 12.))
-            .round()
-            .max(1.) as usize;
-        let cell = (area.w + 12.) / cols as f32;
-        let row = (cell * 0.69).round() + 38.;
-        let total = app.catalog.len().div_ceil(cols) as f32 * row;
+        let computed = openphotos_core::layout::Layout::compute(openphotos_core::layout::LayoutInput {
+            width: screen.w,
+            height: screen.h,
+            fullscreen: app.fullscreen,
+            view: app.mode == Mode::View,
+            editing: app.in_editor(),
+            controls: app.controls,
+            video: app.catalog.current().is_some_and(|item| item.video),
+            error: app.error.is_some(),
+            strip: app.prefs.strip,
+            catalog_len: app.catalog.len(),
+            trim: app.trim.is_some(),
+            photo_edit: app.photo.is_some(),
+            cropping: app.cropping(),
+            info: app.info,
+            compare: app.compare.is_some(),
+            tile: app.prefs.tile,
+        });
         Self {
             screen,
-            top,
-            stage,
-            image,
-            pinned,
-            footer,
-            strip,
-            side,
+            top: computed.top,
+            stage: computed.stage,
+            image: computed.image,
+            pinned: computed.pinned,
+            footer: computed.footer,
+            strip: computed.strip,
+            side: computed.side,
             grid: Grid {
-                area,
-                cols,
-                row,
-                cell,
-                total,
+                area: computed.grid.area,
+                cols: computed.grid.cols,
+                row: computed.grid.row,
+                cell: computed.grid.cell,
+                total: computed.grid.total,
             },
         }
     }

@@ -153,12 +153,24 @@ dependencies = [
  "gif",
  "ico",
  "image-webp",
+ "openphotos-core",
  "windows",
  "windows-collections",
  "windows-core",
  "windows-future",
  "windows-numerics",
  "winresource",
+]
+
+[[package]]
+name = "openphotos-core"
+version = "1.1.0"
+
+[[package]]
+name = "openphotos-ffi"
+version = "1.1.0"
+dependencies = [
+ "openphotos-core",
 ]
 
 [[package]]

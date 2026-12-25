@@ -1,0 +1,711 @@
+import AppKit
+import AVFoundation
+
+enum Mode { case home, grid, view }
+
+final class ViewerView: NSView {
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+
+    var mode: Mode = .home
+    var items: [MediaItem] = []
+    var index = 0
+    var view = OpView(zoom: 0, has_zoom: 0, pan_x: 0, pan_y: 0, turns: 0)
+    var image: CGImage?
+    var imageSize = CGSize.zero
+    var error: String?
+    var strip = true
+    var info = false
+    var favorites = Set<String>()
+    var hover: CGPoint?
+    var player: AVPlayer?
+    var playerLayer: AVPlayerLayer?
+    var playing = false
+    var thumbs: [URL: CGImage] = [:]
+    var onOpenFile: (() -> Void)?
+    var onOpenFolder: (() -> Void)?
+    var onNeedsRedraw: (() -> Void)?
+
+    private var dragStart: CGPoint?
+    private var dragMoved = false
+    private var clickCount = 0
+    private var clickAt = Date.distantPast
+
+    var current: MediaItem? { items.indices.contains(index) ? items[index] : nil }
+
+    func layoutState() -> OpLayout {
+        let video = current?.video == true && error == nil
+        return op_layout(OpLayoutInput(
+            width: Float(bounds.width),
+            height: Float(bounds.height),
+            fullscreen: window?.styleMask.contains(.fullScreen) == true ? 1 : 0,
+            view: mode == .view ? 1 : 0,
+            editing: 0,
+            controls: 1,
+            video: video ? 1 : 0,
+            error: error == nil ? 0 : 1,
+            strip: strip ? 1 : 0,
+            catalog_len: UInt32(items.count),
+            trim: 0,
+            photo_edit: 0,
+            cropping: 0,
+            info: info ? 1 : 0,
+            compare: 0,
+            tile: 180
+        ))
+    }
+
+    func dpi() -> Float { Float(window?.backingScaleFactor ?? 2) }
+
+    func open(url: URL) {
+        let url = url.resolvingSymlinksInPath().standardizedFileURL
+        let folder = url.hasDirectoryPath ? url : url.deletingLastPathComponent()
+        items = Media.scan(folder: folder)
+        if let found = items.firstIndex(where: { $0.url.resolvingSymlinksInPath().standardizedFileURL == url }) {
+            index = found
+        } else if Media.kind(of: url) != nil {
+            items.insert(MediaItem(url: url, video: Media.kind(of: url) == .video), at: 0)
+            index = 0
+        }
+        mode = items.isEmpty ? .home : .view
+        showCurrent()
+    }
+
+    func showCurrent() {
+        image = nil
+        error = nil
+        view = op_view_fit(view)
+        view.turns = 0
+        player?.pause()
+        playerLayer?.removeFromSuperlayer()
+        player = nil
+        playerLayer = nil
+        playing = false
+        guard let item = current else { needsDisplay = true; return }
+        let scale = window?.backingScaleFactor ?? 2
+        let maxPixel = Int(max(bounds.width, bounds.height) * scale)
+        let url = item.url
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            if item.video {
+                let poster = Media.videoPoster(url: url)
+                let size = poster.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
+                DispatchQueue.main.async {
+                    guard let self, self.current?.url == url else { return }
+                    self.image = poster
+                    self.imageSize = size
+                    self.startVideo(url)
+                    self.needsDisplay = true
+                }
+            } else {
+                let decoded = Media.thumbnail(url: url, maxPixel: max(maxPixel, 64))
+                let size = Media.imageSize(url) ?? .zero
+                DispatchQueue.main.async {
+                    guard let self, self.current?.url == url else { return }
+                    if let decoded {
+                        self.image = decoded
+                        self.imageSize = size
+                    } else {
+                        self.error = "Check the file or try a different format."
+                    }
+                    self.needsDisplay = true
+                }
+            }
+        }
+        prefetchThumbs()
+        needsDisplay = true
+    }
+
+    private func startVideo(_ url: URL) {
+        wantsLayer = true
+        let player = AVPlayer(url: url)
+        let layer = AVPlayerLayer(player: player)
+        layer.videoGravity = .resizeAspect
+        self.layer?.addSublayer(layer)
+        self.player = player
+        self.playerLayer = layer
+        player.play()
+        playing = true
+        placeVideo()
+    }
+
+    private func placeVideo() {
+        guard let layer = playerLayer else { return }
+        let layout = layoutState()
+        let dest = imageRect(layout)
+        layer.frame = CGRect(x: CGFloat(dest.x), y: CGFloat(dest.y), width: CGFloat(dest.w), height: CGFloat(dest.h))
+    }
+
+    private func prefetchThumbs() {
+        let urls = items.map(\.url)
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            for url in urls.prefix(40) {
+                let img = Media.kind(of: url) == .video ? Media.videoPoster(url: url) : Media.thumbnail(url: url, maxPixel: 240)
+                if let img {
+                    DispatchQueue.main.async {
+                        self?.thumbs[url] = img
+                        self?.needsDisplay = true
+                    }
+                }
+            }
+        }
+    }
+
+    func step(_ delta: Int) {
+        guard items.count > 1 else { return }
+        index = (index + delta + items.count) % items.count
+        showCurrent()
+    }
+
+    func imageRect(_ layout: OpLayout) -> OpRect {
+        guard imageSize.width > 0 else { return layout.image }
+        return op_view_bounds(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi())
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Palette.bg.setFill()
+        bounds.fill()
+        let layout = layoutState()
+        switch mode {
+        case .home: drawHome(layout)
+        case .grid: drawGrid(layout)
+        case .view: drawViewer(layout)
+        }
+        drawTop(layout)
+        placeVideo()
+    }
+
+    private func drawHome(_ layout: OpLayout) {
+        let w = CGFloat(layout.screen.w)
+        let h = CGFloat(layout.screen.h)
+        let area = CGRect(x: 0, y: 52, width: w, height: max(190, h - 52 - 82))
+        let gradient = NSGradient(colors: [NSColor(srgbRed: 0x13/255, green: 0x18/255, blue: 0x1d/255, alpha: 1), Palette.bg])
+        gradient?.draw(in: area, angle: 90)
+        drawPrints(in: area)
+        let x = min(max(w * 0.075, 34), 130)
+        let heading: CGFloat = w < 980 ? 34 : 46
+        let y = area.midY - 114
+        drawText("Photos and videos", in: CGRect(x: x - 2, y: y, width: w - x * 2, height: heading + 16), size: heading, weight: .semibold, color: Palette.ink)
+        drawText("Drop a file or folder here", in: CGRect(x: x, y: y + heading + 22, width: w - x * 2, height: 26), size: 16, weight: .regular, color: Palette.soft)
+        let actions = y + heading + 22 + 58
+        drawLabelButton(CGRect(x: x, y: actions, width: 154, height: 44), title: "Open file", icon: .photo, primary: true)
+        drawLabelButton(CGRect(x: x + 165, y: actions, width: 157, height: 44), title: "Open folder", icon: .folder, primary: false)
+        Icons.draw(.paste, at: CGPoint(x: x + 9, y: actions + 44 + 16 + 16), size: 17, color: Palette.soft)
+        drawText("Paste from clipboard", in: CGRect(x: x + 26, y: actions + 60, width: 151, height: 32), size: 13, weight: .medium, color: Palette.soft)
+        drawKeycap(CGRect(x: x + 177, y: actions + 65, width: 42, height: 22), "⌘V")
+        let cy = area.maxY + 82 * 0.43
+        Icons.draw(.heart, at: CGPoint(x: x + 10, y: cy), size: 18, color: Palette.muted)
+        drawText("Favorites", in: CGRect(x: x + 28, y: cy - 14, width: 68, height: 28), size: 13.5, weight: .medium, color: Palette.muted)
+        drawKeycap(CGRect(x: x + 102, y: cy - 11, width: 42, height: 22), "⌘L")
+        if w > 610 {
+            Icons.draw(.keyboard, at: CGPoint(x: w - x - 124, y: cy), size: 19, color: Palette.muted)
+            drawText("Shortcuts", in: CGRect(x: w - x - 106, y: cy - 14, width: 80, height: 28), size: 13.5, weight: .medium, color: Palette.muted)
+            drawKeycap(CGRect(x: w - x - 31, y: cy - 11, width: 31, height: 22), "F1")
+        }
+    }
+
+    private func drawPrints(in area: CGRect) {
+        guard let monument = NSImage(contentsOfFile: Bundle.main.path(forResource: "monument", ofType: "jpg") ?? ""),
+              let braies = NSImage(contentsOfFile: Bundle.main.path(forResource: "braies", ofType: "jpg") ?? "") else { return }
+        let margin = min(max(area.width * 0.075, 34), 130)
+        let avail = area.width - max(margin + 350, area.width * 0.46) - margin * 0.7
+        let scale = min(avail / 568, area.height / 465, 1.42)
+        if scale < 0.44 { return }
+        let center = CGPoint(x: area.maxX - margin - avail * 0.5, y: area.midY - 3)
+        drawPrint(monument, center: center, dx: 92, dy: -44, width: 335, degrees: 10, scale: scale)
+        drawPrint(braies, center: center, dx: -64, dy: 40, width: 392, degrees: -6, scale: scale)
+    }
+
+    private func drawPrint(_ image: NSImage, center: CGPoint, dx: CGFloat, dy: CGFloat, width: CGFloat, degrees: CGFloat, scale: CGFloat) {
+        let w = width * scale
+        let rect = CGRect(x: center.x + dx * scale - w / 2, y: center.y + dy * scale - w * 0.75 / 2, width: w, height: w * 0.75)
+        NSGraphicsContext.saveGraphicsState()
+        let transform = NSAffineTransform()
+        transform.translateX(by: rect.midX, yBy: rect.midY)
+        transform.rotate(byDegrees: -degrees)
+        transform.translateX(by: -rect.midX, yBy: -rect.midY)
+        transform.concat()
+        Palette.paper.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: 13 * scale, yRadius: 13 * scale).fill()
+        image.draw(in: rect.insetBy(dx: 6 * scale, dy: 6 * scale))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawViewer(_ layout: OpLayout) {
+        Palette.mat.setFill()
+        CGRect(layout.stage).fill()
+        if let image, current?.video != true || playerLayer == nil {
+            let dest = imageRect(layout)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: CGRect(layout.image)).addClip()
+            let rect = CGRect(dest)
+            if view.turns == 0 {
+                drawCG(image, in: rect)
+            } else {
+                NSGraphicsContext.saveGraphicsState()
+                let t = NSAffineTransform()
+                t.translateX(by: rect.midX, yBy: rect.midY)
+                t.rotate(byDegrees: -CGFloat(view.turns) * 90)
+                t.translateX(by: -rect.midX, yBy: -rect.midY)
+                t.concat()
+                let turned = view.turns % 2 == 1
+                let drawRect = turned
+                    ? CGRect(x: rect.midX - rect.height / 2, y: rect.midY - rect.width / 2, width: rect.height, height: rect.width)
+                    : rect
+                drawCG(image, in: drawRect)
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            NSGraphicsContext.restoreGraphicsState()
+        } else if error != nil {
+            drawText(current?.video == true ? "Couldn't play the video" : "Couldn't open the image", in: CGRect(x: CGFloat(layout.image.x) + 14, y: CGFloat(layout.image.y + layout.image.h / 2) - 10, width: CGFloat(layout.image.w) - 28, height: 32), size: 21, weight: .semibold, color: Palette.ink, align: .center)
+        } else if image == nil {
+            drawText("Opening…", in: CGRect(x: CGFloat(layout.image.x), y: CGFloat(layout.image.y + layout.image.h / 2) - 17, width: CGFloat(layout.image.w), height: 34), size: 15, weight: .medium, color: Palette.muted, align: .center)
+        }
+        if layout.strip.h > 0 { drawStrip(layout) }
+        if layout.side.w > 0 { drawInfo(layout) }
+        if layout.footer.h > 0 {
+            Palette.bar.setFill()
+            CGRect(layout.footer).fill()
+            if current?.video == true { drawVideoFooter(layout) } else { drawPhotoFooter(layout) }
+        }
+    }
+
+    private func drawStrip(_ layout: OpLayout) {
+        NSColor(srgbRed: 0x14/255, green: 0x16/255, blue: 0x19/255, alpha: 1).setFill()
+        CGRect(layout.strip).fill()
+        let pitch: CGFloat = 75
+        let cap = max(1, Int((CGFloat(layout.strip.w) - 130) / pitch))
+        let count = min(items.count, cap)
+        let start = min(max(0, index - count / 2), max(0, items.count - count))
+        let x = CGFloat(layout.strip.x + layout.strip.w / 2) - CGFloat(count) * pitch * 0.5
+        let cy = CGFloat(layout.strip.y + layout.strip.h / 2)
+        iconButton(CGRect(x: x - 46, y: cy - 17, width: 34, height: 34), .prev)
+        iconButton(CGRect(x: x + CGFloat(count) * pitch + 12, y: cy - 17, width: 34, height: 34), .next)
+        for i in start..<(start + count) {
+            let t = CGRect(x: (x + CGFloat(i - start) * pitch + 5).rounded(.down), y: cy - 25, width: 65, height: 50)
+            Palette.raised.setFill()
+            NSBezierPath(roundedRect: t, xRadius: 5, yRadius: 5).fill()
+            if let thumb = thumbs[items[i].url] { drawCG(thumb, in: t) }
+            if i == index {
+                Palette.accent.setStroke()
+                let ring = NSBezierPath(roundedRect: t.insetBy(dx: -2, dy: -2), xRadius: 7, yRadius: 7)
+                ring.lineWidth = 2
+                ring.stroke()
+            }
+        }
+    }
+
+    private func drawPhotoFooter(_ layout: OpLayout) {
+        let r = CGRect(layout.footer)
+        let cy = r.midY
+        iconButton(CGRect(x: 14, y: cy - 17, width: 34, height: 34), .gallery)
+        var x: CGFloat = 54
+        if items.count > 1 {
+            iconButton(CGRect(x: x, y: cy - 17, width: 34, height: 34), .film, selected: strip)
+            x += 43
+            if r.width > 765 {
+                drawText("\(index + 1)  /  \(items.count)", in: CGRect(x: x + 16, y: r.minY, width: 114, height: r.height), size: 13, weight: .medium, color: Palette.soft)
+            }
+        }
+        if imageSize.width > 0 {
+            let compact = r.width < 780
+            let labeled = r.width >= 900
+            let controls: CGFloat = compact ? 232 : (labeled ? 370 : 318)
+            var zx = (r.midX - controls / 2).rounded()
+            iconButton(CGRect(x: zx, y: cy - 17, width: 34, height: 34), .minus)
+            let scale = op_view_scale(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi()) * 100
+            let label = scale < 10 ? String(format: "%.1f%%", scale) : String(format: "%.0f%%", scale)
+            drawText(label, in: CGRect(x: zx + 35, y: cy - 16, width: 69, height: 32), size: 13, weight: .medium, color: Palette.ink, align: .center)
+            iconButton(CGRect(x: zx + 105, y: cy - 17, width: 34, height: 34), .plus)
+            zx += 146
+            iconButton(CGRect(x: zx, y: cy - 17, width: 34, height: 34), .fit)
+            let rotateW: CGFloat = labeled ? 86 : 34
+            let rotate = CGRect(x: zx + 53, y: cy - 17, width: rotateW, height: 34)
+            if rotate.contains(hover ?? .zero) { Palette.hover.setFill(); NSBezierPath(roundedRect: rotate, xRadius: 7, yRadius: 7).fill() }
+            Icons.draw(.rotate, at: CGPoint(x: rotate.minX + 17, y: cy), size: 20.5, color: Palette.soft)
+            if labeled {
+                drawText("Rotate", in: CGRect(x: rotate.minX + 33, y: cy - 13, width: 49, height: 26), size: 13, weight: .medium, color: Palette.soft)
+            }
+            if !compact {
+                iconButton(CGRect(x: zx + (labeled ? 52 : 0) + 93, y: cy - 17, width: 34, height: 34), .crop)
+                iconButton(CGRect(x: zx + (labeled ? 52 : 0) + 133, y: cy - 17, width: 34, height: 34), .compare)
+            }
+            if r.width >= 980 {
+                let turned = view.turns % 2 == 1
+                let dims = turned ? "\(Int(imageSize.height)) × \(Int(imageSize.width))" : "\(Int(imageSize.width)) × \(Int(imageSize.height))"
+                drawText(dims, in: CGRect(x: r.width - 250, y: r.minY, width: 144, height: r.height), size: 12.5, weight: .regular, color: Palette.muted, align: .right)
+            }
+        }
+        iconButton(CGRect(x: r.width - 90, y: cy - 17, width: 34, height: 34), .slide)
+        iconButton(CGRect(x: r.width - 49, y: cy - 17, width: 34, height: 34), .full)
+    }
+
+    private func drawVideoFooter(_ layout: OpLayout) {
+        let r = CGRect(layout.footer)
+        let cy = r.minY + 45
+        let seek = CGRect(x: 22, y: r.minY + 2, width: r.width - 44, height: 20)
+        let duration = player?.currentItem?.duration.seconds ?? 0
+        let pos = player?.currentTime().seconds ?? 0
+        let progress = duration > 0 ? CGFloat(pos / duration) : 0
+        Palette.track.setFill()
+        CGRect(x: seek.minX, y: seek.midY - 1.5, width: seek.width, height: 3).fill()
+        Palette.accent.setFill()
+        CGRect(x: seek.minX, y: seek.midY - 1.5, width: seek.width * progress, height: 3).fill()
+        NSBezierPath(ovalIn: CGRect(x: seek.minX + seek.width * progress - 4.5, y: seek.midY - 4.5, width: 9, height: 9)).fill()
+        iconButton(CGRect(x: 13, y: cy - 17, width: 34, height: 34), player?.isMuted == true ? .muted : .speaker)
+        drawText("\(clock(pos)) / \(clock(duration))", in: CGRect(x: 54, y: cy - 14, width: 160, height: 28), size: 13, weight: .regular, color: Palette.soft, mono: true)
+        let cx = r.midX
+        iconButton(CGRect(x: cx - 75, y: cy - 20, width: 40, height: 40), .skipBack)
+        let play = CGRect(x: cx - 20, y: cy - 20, width: 40, height: 40)
+        Palette.accent.setFill()
+        NSBezierPath(ovalIn: play).fill()
+        Icons.draw(playing ? .pause : .play, at: CGPoint(x: play.midX, y: play.midY), size: 22, color: Palette.onAccent)
+        iconButton(CGRect(x: cx + 35, y: cy - 20, width: 40, height: 40), .skipAhead)
+        iconButton(CGRect(x: r.width - 49, y: cy - 17, width: 34, height: 34), .full)
+    }
+
+    private func drawGrid(_ layout: OpLayout) {
+        drawText("Gallery", in: CGRect(x: 26, y: 70, width: 200, height: 36), size: 28, weight: .semibold, color: Palette.ink)
+        let cols = max(1, Int(layout.cols))
+        for (i, item) in items.enumerated() {
+            let col = i % cols
+            let row = i / cols
+            let cell = CGRect(
+                x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell),
+                y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row),
+                width: CGFloat(layout.cell) - 12,
+                height: CGFloat(layout.row) - 12
+            )
+            if cell.maxY < 0 || cell.minY > bounds.height { continue }
+            Palette.raised.setFill()
+            NSBezierPath(roundedRect: cell, xRadius: 8, yRadius: 8).fill()
+            if let thumb = thumbs[item.url] { drawCG(thumb, in: cell.insetBy(dx: 0, dy: 0)) }
+            drawText(item.name, in: CGRect(x: cell.minX, y: cell.maxY - 22, width: cell.width, height: 20), size: 12, weight: .medium, color: Palette.soft)
+        }
+    }
+
+    private func drawInfo(_ layout: OpLayout) {
+        Palette.panel.setFill()
+        CGRect(layout.side).fill()
+        guard let item = current else { return }
+        drawText(item.name, in: CGRect(x: CGFloat(layout.side.x) + 18, y: CGFloat(layout.side.y) + 18, width: CGFloat(layout.side.w) - 36, height: 28), size: 15, weight: .semibold, color: Palette.ink)
+        let dims = imageSize.width > 0 ? "\(Int(imageSize.width)) × \(Int(imageSize.height))" : "—"
+        drawText(dims, in: CGRect(x: CGFloat(layout.side.x) + 18, y: CGFloat(layout.side.y) + 52, width: CGFloat(layout.side.w) - 36, height: 22), size: 13, weight: .regular, color: Palette.muted)
+        drawText(item.url.path, in: CGRect(x: CGFloat(layout.side.x) + 18, y: CGFloat(layout.side.y) + 80, width: CGFloat(layout.side.w) - 36, height: 60), size: 12, weight: .regular, color: Palette.soft)
+    }
+
+    private func drawTop(_ layout: OpLayout) {
+        guard layout.top.h > 0 else { return }
+        Palette.bar.setFill()
+        CGRect(layout.top).fill()
+        NSColor(srgbRed: 0x29/255, green: 0x2c/255, blue: 0x30/255, alpha: 1).setFill()
+        CGRect(x: 0, y: 51, width: bounds.width, height: 1).fill()
+        let cy: CGFloat = 26
+        if mode == .home {
+            if let logo = NSImage(contentsOfFile: Bundle.main.path(forResource: "openphotos", ofType: "png") ?? "") {
+                logo.draw(in: CGRect(x: 17, y: cy - 13, width: 26, height: 26))
+            }
+            drawText("OpenPhotos", in: CGRect(x: 53, y: 0, width: 140, height: 51), size: 18.5, weight: .bold, color: Palette.ink)
+        } else {
+            iconButton(CGRect(x: 12, y: cy - 17, width: 34, height: 34), .home)
+            iconButton(CGRect(x: 51, y: cy - 17, width: 34, height: 34), mode == .view ? .folder : .photo)
+            if mode == .view {
+                let title = current?.video == true ? "Trim" : "Edit"
+                let edit = CGRect(x: 109, y: cy - 16, width: 82, height: 32)
+                Palette.selected.setFill()
+                NSBezierPath(roundedRect: edit, xRadius: 7, yRadius: 7).fill()
+                Icons.draw(current?.video == true ? .film : .edit, at: CGPoint(x: edit.minX + 21, y: cy), size: 17, color: Palette.accent)
+                drawText(title, in: CGRect(x: edit.minX + 37, y: cy - 12, width: 42, height: 24), size: 13.5, weight: .medium, color: Palette.accent)
+            }
+            let title = mode == .view ? (current?.name ?? "OpenPhotos") : "Gallery"
+            drawText(title, in: CGRect(x: bounds.midX - 180, y: 0, width: 360, height: 51), size: 14, weight: .medium, color: Palette.ink, align: .center)
+        }
+        var x = bounds.width
+        for icon in [Icon.close, .maximize, .minimize] {
+            x -= 45
+            let b = CGRect(x: x, y: 0, width: 45, height: 51)
+            if b.contains(hover ?? CGPoint(x: -1, y: -1)) {
+                (icon == .close ? Palette.close : Palette.hover).setFill()
+                b.fill()
+            }
+            Icons.draw(icon, at: CGPoint(x: b.midX, y: b.midY), size: icon == .close ? 17 : 14.5, color: Palette.soft)
+        }
+        x -= 8
+        if mode == .home {
+            iconButton(CGRect(x: x - 42, y: cy - 17, width: 34, height: 34), .keyboard)
+        } else if mode == .view {
+            iconButton(CGRect(x: x - 42, y: cy - 17, width: 34, height: 34), .more)
+            iconButton(CGRect(x: x - 80, y: cy - 17, width: 34, height: 34), .info, selected: info)
+            let starred = current.map { favorites.contains($0.url.path) } ?? false
+            iconButton(CGRect(x: x - 118, y: cy - 17, width: 34, height: 34), starred ? .heartFull : .heart, selected: starred)
+        }
+    }
+
+    private func iconButton(_ rect: CGRect, _ icon: Icon, selected: Bool = false) {
+        let hot = rect.contains(hover ?? CGPoint(x: -1, y: -1))
+        if hot || selected {
+            (selected ? Palette.selected : Palette.hover).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).fill()
+        }
+        let color = selected ? Palette.accent : (hot ? Palette.ink : Palette.soft)
+        Icons.draw(icon, at: CGPoint(x: rect.midX, y: rect.midY), size: 19, color: color)
+    }
+
+    private func drawLabelButton(_ rect: CGRect, title: String, icon: Icon, primary: Bool) {
+        (primary ? Palette.accent : Palette.raised).setFill()
+        NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8).fill()
+        let color = primary ? Palette.onAccent : Palette.ink
+        Icons.draw(icon, at: CGPoint(x: rect.minX + 22, y: rect.midY), size: 18, color: color)
+        drawText(title, in: CGRect(x: rect.minX + 40, y: rect.minY, width: rect.width - 48, height: rect.height), size: 13.5, weight: .medium, color: color)
+    }
+
+    private func drawKeycap(_ rect: CGRect, _ text: String) {
+        Palette.raised.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5).fill()
+        drawText(text, in: rect, size: 11, weight: .medium, color: Palette.muted, align: .center)
+    }
+
+    private func drawText(_ text: String, in rect: CGRect, size: CGFloat, weight: NSFont.Weight, color: NSColor, align: NSTextAlignment = .left, mono: Bool = false) {
+        let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+        let style = NSMutableParagraphStyle()
+        style.alignment = align
+        style.lineBreakMode = .byTruncatingMiddle
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: style]
+        let h = (text as NSString).size(withAttributes: attrs).height
+        (text as NSString).draw(in: CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h + 2), withAttributes: attrs)
+    }
+
+    private func drawCG(_ image: CGImage, in rect: CGRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.saveGState()
+        ctx.translateBy(x: rect.minX, y: rect.maxY)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: rect.width, height: rect.height))
+        ctx.restoreGState()
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "0:00" }
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        hover = convert(event.locationInWindow, from: nil)
+        needsDisplay = true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        dragStart = p
+        dragMoved = false
+        if handleClick(p, count: event.clickCount) { return }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard mode == .view, let start = dragStart else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        let dx = p.x - start.x
+        let dy = p.y - start.y
+        if hypot(dx, dy) > 2 { dragMoved = true }
+        let layout = layoutState()
+        view = op_view_drag(view, layout.image, imageRect(layout), Float(dx), Float(dy))
+        dragStart = p
+        needsDisplay = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragStart = nil
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard mode == .view, imageSize.width > 0 else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        let layout = layoutState()
+        let current = op_view_scale(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi())
+        let factor: Float = event.scrollingDeltaY > 0 ? 1.12 : 1 / 1.12
+        view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(p.x), Float(p.y), current * factor)
+        needsDisplay = true
+    }
+
+    override func magnify(with event: NSEvent) {
+        guard mode == .view, imageSize.width > 0 else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        let layout = layoutState()
+        let current = op_view_scale(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi())
+        view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(p.x), Float(p.y), current * Float(1 + event.magnification))
+        needsDisplay = true
+    }
+
+    @discardableResult
+    private func handleClick(_ p: CGPoint, count: Int) -> Bool {
+        let w = bounds.width
+        if p.y < 52 {
+            if p.x > w - 45 { window?.close(); return true }
+            if p.x > w - 90 { window?.zoom(nil); return true }
+            if p.x > w - 135 { window?.miniaturize(nil); return true }
+            if mode != .home && p.x < 50 { mode = .home; player?.pause(); needsDisplay = true; return true }
+            if mode != .home && p.x < 90 { onOpenFile?(); return true }
+            if mode == .view && p.x > w - 180 && p.x < w - 140 { info.toggle(); needsDisplay = true; return true }
+            if mode == .view && p.x > w - 220 && p.x < w - 180, let path = current?.url.path {
+                if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
+                needsDisplay = true
+                return true
+            }
+        }
+        if mode == .home {
+            let x = min(max(bounds.width * 0.075, 34), 130)
+            let area = CGRect(x: 0, y: 52, width: bounds.width, height: max(190, bounds.height - 52 - 82))
+            let heading: CGFloat = bounds.width < 980 ? 34 : 46
+            let y = area.midY - 114
+            let actions = y + heading + 22 + 58
+            if CGRect(x: x, y: actions, width: 154, height: 44).contains(p) { onOpenFile?(); return true }
+            if CGRect(x: x + 165, y: actions, width: 157, height: 44).contains(p) { onOpenFolder?(); return true }
+        }
+        if mode == .grid {
+            let layout = layoutState()
+            let cols = max(1, Int(layout.cols))
+            for (i, _) in items.enumerated() {
+                let col = i % cols
+                let row = i / cols
+                let cell = CGRect(x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell), y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row), width: CGFloat(layout.cell) - 12, height: CGFloat(layout.row) - 38)
+                if cell.contains(p) { index = i; mode = .view; showCurrent(); return true }
+            }
+        }
+        if mode == .view {
+            let layout = layoutState()
+            let footer = CGRect(layout.footer)
+            if footer.contains(p) {
+                if p.x < 48 { mode = .grid; needsDisplay = true; return true }
+                if items.count > 1 && p.x < 90 { strip.toggle(); needsDisplay = true; return true }
+                if current?.video == true {
+                    if CGRect(x: footer.midX - 20, y: footer.minY + 25, width: 40, height: 40).contains(p) {
+                        togglePlay(); return true
+                    }
+                    if p.x > footer.width - 66 { window?.toggleFullScreen(nil); return true }
+                    if p.x < 50 { player?.isMuted.toggle(); needsDisplay = true; return true }
+                } else if imageSize.width > 0 {
+                    let compact = footer.width < 780
+                    let labeled = footer.width >= 900
+                    let controls: CGFloat = compact ? 232 : (labeled ? 370 : 318)
+                    let zx = (footer.midX - controls / 2).rounded()
+                    let scale = op_view_scale(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi())
+                    if CGRect(x: zx, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(layout.image.cx), Float(layout.image.cy), scale / 1.25)
+                    } else if CGRect(x: zx + 105, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(layout.image.cx), Float(layout.image.cy), scale * 1.25)
+                    } else if CGRect(x: zx + 146, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        view = op_view_fit(view)
+                    } else if CGRect(x: zx + 199, y: footer.midY - 17, width: labeled ? 86 : 34, height: 34).contains(p) {
+                        view = op_view_rotate(view, 1)
+                    } else if p.x > footer.width - 66 {
+                        window?.toggleFullScreen(nil)
+                    }
+                    needsDisplay = true
+                    return true
+                }
+            }
+            if layout.strip.h > 0 && CGRect(layout.strip).contains(p) {
+                let pitch: CGFloat = 75
+                let cap = max(1, Int((CGFloat(layout.strip.w) - 130) / pitch))
+                let shown = min(items.count, cap)
+                let start = min(max(0, index - shown / 2), max(0, items.count - shown))
+                let x = CGFloat(layout.strip.w / 2) - CGFloat(shown) * pitch * 0.5
+                if p.x < x - 10 { step(-1); return true }
+                if p.x > x + CGFloat(shown) * pitch { step(1); return true }
+                let i = start + Int((p.x - x) / pitch)
+                if items.indices.contains(i) { index = i; showCurrent() }
+                return true
+            }
+            if count == 2 && current?.video != true {
+                window?.toggleFullScreen(nil)
+                return true
+            }
+            if current?.video == true && !dragMoved {
+                togglePlay()
+                return true
+            }
+        }
+        return false
+    }
+
+    func togglePlay() {
+        guard let player else { return }
+        if playing { player.pause() } else { player.play() }
+        playing.toggle()
+        needsDisplay = true
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let chars = event.charactersIgnoringModifiers ?? ""
+        let cmd = event.modifierFlags.contains(.command)
+        switch chars {
+        case "\u{1b}":
+            if mode != .home { mode = mode == .view ? .grid : .home; needsDisplay = true }
+        case "g", "G":
+            if !items.isEmpty { mode = mode == .grid ? .view : .grid; needsDisplay = true }
+        case "f", "F":
+            view = op_view_fit(view); needsDisplay = true
+        case "1":
+            if imageSize.width > 0 {
+                let layout = layoutState()
+                view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(layout.image.cx), Float(layout.image.cy), 1)
+                needsDisplay = true
+            }
+        case "r":
+            view = op_view_rotate(view, event.modifierFlags.contains(.shift) ? 0 : 1); needsDisplay = true
+        case "R":
+            view = op_view_rotate(view, 0); needsDisplay = true
+        case "t", "T":
+            strip.toggle(); needsDisplay = true
+        case "i", "I":
+            info.toggle(); needsDisplay = true
+        case "a", "A":
+            if let path = current?.url.path {
+                if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
+                needsDisplay = true
+            }
+        case " ":
+            if current?.video == true { togglePlay() }
+        case String(UnicodeScalar(NSLeftArrowFunctionKey)!):
+            if cmd, current?.video == true { seek(-5) } else { step(-1) }
+        case String(UnicodeScalar(NSRightArrowFunctionKey)!):
+            if cmd, current?.video == true { seek(5) } else { step(1) }
+        default:
+            if cmd && chars == "o" { event.modifierFlags.contains(.shift) ? onOpenFolder?() : onOpenFile?() }
+            else { super.keyDown(with: event) }
+        }
+    }
+
+    private func seek(_ delta: Double) {
+        guard let player else { return }
+        let t = player.currentTime().seconds + delta
+        player.seek(to: CMTime(seconds: max(0, t), preferredTimescale: 600))
+    }
+}
+
+extension CGRect {
+    init(_ r: OpRect) { self.init(x: CGFloat(r.x), y: CGFloat(r.y), width: CGFloat(r.w), height: CGFloat(r.h)) }
+}
+
+extension OpRect {
+    var cx: Float { x + w / 2 }
+    var cy: Float { y + h / 2 }
+}
+
+enum Palette {
+    static let bg = NSColor(srgbRed: 0x10/255, green: 0x13/255, blue: 0x16/255, alpha: 1)
+    static let mat = NSColor(srgbRed: 0x09/255, green: 0x0b/255, blue: 0x0d/255, alpha: 1)
+    static let bar = NSColor(srgbRed: 0x17/255, green: 0x1b/255, blue: 0x1f/255, alpha: 1)
+    static let panel = NSColor(srgbRed: 0x1c/255, green: 0x21/255, blue: 0x26/255, alpha: 1)
+    static let raised = NSColor(srgbRed: 0x28/255, green: 0x2e/255, blue: 0x34/255, alpha: 1)
+    static let hover = NSColor(srgbRed: 0x33/255, green: 0x3b/255, blue: 0x43/255, alpha: 1)
+    static let ink = NSColor(srgbRed: 0xf4/255, green: 0xf7/255, blue: 0xf8/255, alpha: 1)
+    static let soft = NSColor(srgbRed: 0xc4/255, green: 0xcd/255, blue: 0xd3/255, alpha: 1)
+    static let muted = NSColor(srgbRed: 0x99/255, green: 0xa5/255, blue: 0xaf/255, alpha: 1)
+    static let accent = NSColor(srgbRed: 0x74/255, green: 0xe7/255, blue: 0xd6/255, alpha: 1)
+    static let onAccent = NSColor(srgbRed: 0x09/255, green: 0x2a/255, blue: 0x28/255, alpha: 1)
+    static let selected = NSColor(srgbRed: 0x1c/255, green: 0x39/255, blue: 0x39/255, alpha: 1)
+    static let paper = NSColor(srgbRed: 0xf5/255, green: 0xf6/255, blue: 0xf1/255, alpha: 1)
+    static let close = NSColor(srgbRed: 0xc4/255, green: 0x2b/255, blue: 0x32/255, alpha: 1)
+    static let track = NSColor(srgbRed: 0x53/255, green: 0x59/255, blue: 0x61/255, alpha: 1)
+}
