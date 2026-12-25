@@ -1,0 +1,161 @@
+--- a/tools/screenshots.rs
++++ b/tools/screenshots.rs
+@@ -131,9 +131,21 @@
+     };
+
+     let check_layouts = output.join("layouts").is_dir();
++    std::fs::write(
++        output.join("controls.tsv"),
++        "state\twidth\theight\tscale\tpx_w\tpx_h\tz\taction\tx\ty\tw\th\tcenter_action\n",
++    )
++    .unwrap();
++    std::fs::write(
++        output.join("regions.tsv"),
++        "state\twidth\theight\tscale\tpx_w\tpx_h\tregion\tx\ty\tw\th\n",
++    )
++    .unwrap();
+     let save = |app: &mut App, canvas: &mut Canvas, name: &str| {
+-        render(app, canvas, name);
+-        if !check_layouts || app.mode != crate::app::Mode::View {
++        if name != "17-info" {
++            render(app, canvas, name);
++        }
++        if !check_layouts {
+             return;
+         }
+         // Render both sides of the toolbar breakpoints. A button can be on
+@@ -162,7 +174,73 @@
+             let pixels = Size::new((w as f32 * dpi) as u32, (h as f32 * dpi) as u32);
+             canvas.resize(pixels, dpi).unwrap();
+             app.resized(canvas);
++            if matches!(name, "12-more" | "13-sort" | "18-more-video") {
++                app.popup = None;
++                paint(app, canvas);
++                let action = if name == "13-sort" {
++                    Action::Sort
++                } else {
++                    Action::More
++                };
++                click(app, canvas, action);
++            }
+             paint(app, canvas);
++            {
++                use std::io::Write;
++                let id = format!("{name}\t{w}\t{h}\t{dpi}\t{}\t{}", pixels.w, pixels.h);
++                let mut controls = std::fs::OpenOptions::new()
++                    .append(true)
++                    .open(output.join("controls.tsv"))
++                    .unwrap();
++                for (z, hit) in app.frame.hits.iter().enumerate() {
++                    let r = hit.rect;
++                    let actual = app
++                        .frame
++                        .at(r.center())
++                        .map(|hit| format!("{:?}", hit.action))
++                        .unwrap_or_default();
++                    writeln!(
++                        &mut controls,
++                        "{id}\t{z}\t{:?}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{actual}",
++                        hit.action, r.x, r.y, r.w, r.h
++                    )
++                    .unwrap();
++                }
++                let l = app.frame.layout;
++                let mut regions = std::fs::OpenOptions::new()
++                    .append(true)
++                    .open(output.join("regions.tsv"))
++                    .unwrap();
++                for (region, r) in [
++                    ("screen", l.screen),
++                    ("top", l.top),
++                    ("stage", l.stage),
++                    ("image", l.image),
++                    ("pinned", l.pinned),
++                    ("footer", l.footer),
++                    ("strip", l.strip),
++                    ("side", l.side),
++                    ("grid", l.grid.area),
++                ] {
++                    writeln!(
++                        &mut regions,
++                        "{id}\t{region}\t{:.4}\t{:.4}\t{:.4}\t{:.4}",
++                        r.x, r.y, r.w, r.h
++                    )
++                    .unwrap();
++                }
++            }
++            if name == "17-info" {
++                continue;
++            }
++            if app.mode != crate::app::Mode::View
++                || matches!(name, "12-more" | "13-sort" | "14-discard" | "18-more-video")
++            {
++                if matches!(w, 550 | 1020 | 1260) {
++                    render(app, canvas, &format!("layouts/{name}-{w}"));
++                }
++                continue;
++            }
+             for hit in &app.frame.hits {
+                 let b = hit.rect;
+                 assert!(
+@@ -230,6 +308,22 @@
+     settle(&mut app, &canvas, 1450);
+     assert!(app.current_size().is_some());
+     save(&mut app, &mut canvas, "01-viewer");
++    click(&mut app, &canvas, Action::More);
++    assert!(matches!(app.popup, Some(Popup::Menu(_))));
++    save(&mut app, &mut canvas, "12-more");
++    key(&mut app, &canvas, 27);
++    paint(&mut app, &canvas);
++    assert!(app.popup.is_none());
++    click(&mut app, &canvas, Action::Info);
++    assert!(app.info);
++    save(&mut app, &mut canvas, "17-info");
++    click(&mut app, &canvas, Action::Info);
++    assert!(!app.info);
++    click(&mut app, &canvas, Action::Strip);
++    assert!(!app.prefs.strip);
++    save(&mut app, &mut canvas, "15-photo-clean");
++    click(&mut app, &canvas, Action::Strip);
++    assert!(app.prefs.strip);
+     click(&mut app, &canvas, Action::PhotoEdit);
+     mark(
+         &mut app,
+@@ -256,11 +350,19 @@
+     assert_eq!(app.photo.as_ref().unwrap().state.turns, 1);
+     assert_eq!(app.photo.as_ref().unwrap().state.drawing.marks.len(), 2);
+     click(&mut app, &canvas, Action::CancelEdit);
++    assert!(matches!(app.popup, Some(Popup::Confirm(_))));
++    save(&mut app, &mut canvas, "14-discard");
+     click(&mut app, &canvas, Action::Confirm);
+     assert_eq!(app.view.turns, 0);
+     key(&mut app, &canvas, b'G');
+     settle(&mut app, &canvas, 1400);
+     save(&mut app, &mut canvas, "02-gallery");
++    click(&mut app, &canvas, Action::Sort);
++    assert!(matches!(app.popup, Some(Popup::Sort(_))));
++    save(&mut app, &mut canvas, "13-sort");
++    key(&mut app, &canvas, 27);
++    paint(&mut app, &canvas);
++    assert!(app.popup.is_none());
+     app.open(files[1].clone());
+     settle(&mut app, &canvas, 950);
+     key(&mut app, &canvas, b'C');
+@@ -287,6 +389,17 @@
+     player.seek(player.duration() * 0.59).unwrap();
+     settle(&mut app, &canvas, 720);
+     save(&mut app, &mut canvas, "05-video");
++    click(&mut app, &canvas, Action::More);
++    assert!(matches!(app.popup, Some(Popup::Menu(_))));
++    save(&mut app, &mut canvas, "18-more-video");
++    key(&mut app, &canvas, 27);
++    paint(&mut app, &canvas);
++    assert!(app.popup.is_none());
++    click(&mut app, &canvas, Action::Strip);
++    assert!(!app.prefs.strip);
++    save(&mut app, &mut canvas, "16-video-clean");
++    click(&mut app, &canvas, Action::Strip);
++    assert!(app.prefs.strip);
+     let duration = app.video.as_ref().unwrap().duration();
+     let start = app.video.as_ref().unwrap().position();
+     click(&mut app, &canvas, Action::Skip(-10));
