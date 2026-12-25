@@ -22,16 +22,16 @@ try {
     if ($Offline) { $cargoOptions += '--offline' }
     if ($Test -or $DesktopTests) {
         Invoke-OpenPhotosCargo fmt --all '--' --check
-        Invoke-OpenPhotosCargo clippy @cargoOptions --all-targets '--' -D warnings
+        Invoke-OpenPhotosCargo clippy @cargoOptions --workspace --all-targets '--' -D warnings
         if ($DesktopTests) {
             & (Join-Path $PSScriptRoot 'test-media.ps1')
-            Invoke-OpenPhotosCargo test @cargoOptions '--' --include-ignored --skip render_store_screens --test-threads=1
+            Invoke-OpenPhotosCargo test @cargoOptions --workspace '--' --include-ignored --skip render_store_screens --test-threads=1
         } else {
-            Invoke-OpenPhotosCargo test @cargoOptions
+            Invoke-OpenPhotosCargo test @cargoOptions --workspace
         }
     }
 
-    Invoke-OpenPhotosCargo build --release @cargoOptions
+    Invoke-OpenPhotosCargo build --release -p openphotos @cargoOptions
     $info = (Invoke-OpenPhotosCargo metadata --format-version 1 @cargoOptions | Out-String) | ConvertFrom-Json
     $project = $info.packages | Where-Object name -eq 'openphotos'
     $source = Join-Path $info.target_directory 'release\openphotos.exe'
@@ -49,14 +49,19 @@ try {
 
     # Include the terms shipped by the locked crates. Retain the Unicode
     # data license for unicode-ident even when selecting the MIT option.
-    $deps = Invoke-OpenPhotosCargo tree --edges normal --prefix none --no-dedupe @cargoOptions |
+    $deps = Invoke-OpenPhotosCargo tree -p openphotos --edges normal --prefix none --no-dedupe @cargoOptions |
         ForEach-Object { ($_ -split ' \(')[0] } | Sort-Object -Unique
     $terms = [Text.StringBuilder]::new()
     [void]$terms.AppendLine([IO.File]::ReadAllText((Join-Path $root 'LICENSE'))).AppendLine()
     [void]$terms.AppendLine('OpenPhotos - third-party Rust components')
     foreach ($p in ($info.packages | Sort-Object -Property name,version)) {
         $key = $p.name + ' v' + $p.version
-        if ($p.name -eq 'openphotos' -or $key -notin $deps) { continue }
+        if ($p.id -eq $project.id -or $key -notin $deps) { continue }
+        # The in-tree core is covered by the repository LICENSE above. Keep
+        # checking external packages and any new workspace members individually.
+        if ($p.name -eq 'openphotos-core' -and $p.id -in $info.workspace_members -and
+            $null -eq $p.source -and $p.license -eq 'MIT' -and
+            $p.manifest_path -eq (Join-Path $root 'crates\openphotos-core\Cargo.toml')) { continue }
         $folder = Split-Path -Parent $p.manifest_path
         $files = Get-ChildItem -LiteralPath $folder -File |
             Where-Object Name -Match '^LICENSE(-MIT|-UNICODE)?(\.txt|\.md)?$'

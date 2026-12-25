@@ -1,0 +1,154 @@
+name: Desktop checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Optional PR number to test its merge with main
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTUP_TOOLCHAIN: "1.97.1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  source:
+    name: Select revision
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      macos: ${{ steps.source.outputs.macos }}
+    steps:
+      - name: Validate optional PR number
+        if: inputs.pr != ''
+        env:
+          PR_NUMBER: ${{ inputs.pr }}
+        run: '[[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, supports SHA-256 repositories
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || github.sha }}
+          fetch-depth: ${{ inputs.pr && '0' || '1' }}
+      - id: source
+        name: Select the same commit for every runner
+        run: |
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git log -1 --format='Testing %H'
+          echo "Triggered from $GITHUB_SHA"
+          # Windows-only revisions predate the first macOS source tree.
+          if [[ -d macos || -d crates/openphotos-ffi || -f tools/build-macos.sh ]] ||
+             git cat-file -e "$GITHUB_SHA:macos" 2>/dev/null; then
+            echo "macos=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    name: Windows x64
+    needs: source
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.source.outputs.revision }}
+          fetch-depth: ${{ inputs.pr && '0' || '1' }}
+      # The cached refs/pull/N/merge can still point at an earlier main.
+      # For a manual run, combine two pinned commits only on the runner.
+      - &preview
+        name: Include the dispatch revision in the local preview
+        if: inputs.pr != ''
+        shell: bash
+        run: |
+          git -c user.name=OpenPhotos -c user.email=ci@openphotos.invalid \
+            merge --no-commit --no-ff "$GITHUB_SHA"
+          echo "Combined source tree $(git write-tree)"
+      - run: rustup toolchain install "$env:RUSTUP_TOOLCHAIN" --profile minimal --component clippy --component rustfmt
+      - run: cargo test --locked --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Package the Windows viewer and dependency notices
+        shell: powershell
+        run: .\tools\build.ps1
+      - name: Check formatting across the workspace
+        if: "!cancelled()"
+        run: cargo fmt --all -- --check
+
+  macos:
+    name: macOS ${{ matrix.platform || '(no Mac sources)' }}
+    needs: source
+    if: needs.source.outputs.macos == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Apple Silicon
+            runner: macos-26
+            arch: arm64
+          - platform: Intel
+            runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - *checkout
+      - *preview
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build for the native architecture
+        run: |
+          test "$(uname -m)" = "$ARCH"
+          ./tools/build-macos.sh "$ARCH"
+          app="dist/macos/$ARCH/OpenPhotos.app"
+          plutil -lint "$app/Contents/Info.plist"
+          test "$(xcrun lipo -archs "$app/Contents/MacOS/OpenPhotos")" = "$ARCH"
+          codesign --verify --strict "$app"
+      - name: Open a local JPEG and wait for the first image
+        shell: python3 {0}
+        run: |
+          import os
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          app = Path("dist/macos") / os.environ["ARCH"] / "OpenPhotos.app"
+          with tempfile.TemporaryDirectory() as folder:
+              marker = Path(folder) / "frame.txt"
+              env = dict(os.environ, OPENPHOTOS_BENCH_OUT=str(marker), OPENPHOTOS_BENCH_QUIT="1")
+              subprocess.run([app / "Contents/MacOS/OpenPhotos", Path("assets/braies.jpg").resolve()],
+                             env=env, timeout=45, check=True)
+              if not (float(marker.read_text()) > 0):
+                  raise SystemExit("OpenPhotos did not report drawing an image")
+      - name: Verify that an Apple Silicon build preserves the Intel app
+        if: matrix.arch == 'x86_64'
+        shell: bash
+        run: |
+          intel="dist/macos/x86_64/OpenPhotos.app"
+          arm="dist/macos/arm64/OpenPhotos.app"
+          fingerprint_intel() {
+            find "$intel" -type f -exec shasum -a 256 {} + | LC_ALL=C sort
+          }
+          fingerprint_intel > "$RUNNER_TEMP/intel-before.sha256"
+          ./tools/build-macos.sh arm64
+          fingerprint_intel > "$RUNNER_TEMP/intel-after.sha256"
+          diff -u "$RUNNER_TEMP/intel-before.sha256" "$RUNNER_TEMP/intel-after.sha256"
+          test "$(xcrun lipo -archs "$arm/Contents/MacOS/OpenPhotos")" = arm64
+          codesign --verify --strict "$arm"
+          for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion LSMinimumSystemVersion; do
+            expected=$(plutil -extract "$key" raw -o - "$intel/Contents/Info.plist")
+            actual=$(plutil -extract "$key" raw -o - "$arm/Contents/Info.plist")
+            test "$expected" = "$actual" || { echo "Mac builds disagree on $key" >&2; exit 1; }
+          done
