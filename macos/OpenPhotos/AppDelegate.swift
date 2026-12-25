@@ -1,6 +1,6 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow!
     var viewer: ViewerView!
     var pendingURL: URL?
@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewer.onOpenFile = { [weak self] in self?.pick(folder: false) }
         viewer.onOpenFolder = { [weak self] in self?.pick(folder: true) }
         window.contentView = viewer
+        window.delegate = self
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(viewer)
         NSApp.activate(ignoringOtherApps: true)
@@ -50,6 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        viewer?.allowNavigation() ?? true
+    }
 
     private func pick(folder: Bool) {
         let panel = NSOpenPanel()

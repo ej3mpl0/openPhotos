@@ -17,6 +17,7 @@ final class ViewerView: NSView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let url = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil)?.first as? URL else { return false }
+        guard allowNavigation() else { return false }
         open(url: url)
         return true
     }
@@ -66,7 +67,18 @@ final class ViewerView: NSView {
     var speedMenu = false
     var exporting = false
     var trimFrames: [CGImage] = []
+    var editURL: URL?
+    var catalogGeneration = 0
+    var loadGeneration = 0
     let rates: [UInt16] = [50, 75, 100, 125, 150, 175, 200]
+    var cropDrag: CropDrag?
+    var trimDrag: TrimEdge?
+    var homeLogo: NSImage?
+    var homeBraies: NSImage?
+    var homeMonument: NSImage?
+    var thumbRequests = 0
+    var thumbDecodes = 0
+    var thumbHits = 0
 
     private var dragStart: CGPoint?
     private var dragMoved = false
@@ -101,17 +113,63 @@ final class ViewerView: NSView {
     func dpi() -> Float { Float(window?.backingScaleFactor ?? 2) }
 
     func open(url: URL) {
+        guard allowNavigation() else { return }
         let url = url.resolvingSymlinksInPath().standardizedFileURL
-        let folder = url.hasDirectoryPath ? url : url.deletingLastPathComponent()
-        items = Media.scan(folder: folder)
-        if let found = items.firstIndex(where: { $0.url.resolvingSymlinksInPath().standardizedFileURL == url }) {
-            index = found
-        } else if Media.kind(of: url) != nil {
-            items.insert(MediaItem(url: url, video: Media.kind(of: url) == .video), at: 0)
+        catalogGeneration += 1
+        let generation = catalogGeneration
+        if url.hasDirectoryPath {
+            items = []
             index = 0
+            mode = .home
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                Media.maybeDelayScan()
+                let scanned = Media.scan(folder: url)
+                DispatchQueue.main.async {
+                    guard let self, self.catalogGeneration == generation else { return }
+                    self.items = scanned
+                    self.index = 0
+                    self.mode = scanned.isEmpty ? .home : .view
+                    self.showCurrent()
+                }
+            }
+            return
         }
-        mode = items.isEmpty ? .home : .view
+        let item = MediaItem(url: url, video: Media.kind(of: url) == .video)
+        items = [item]
+        index = 0
+        mode = .view
         showCurrent()
+        let folder = url.deletingLastPathComponent()
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            Media.maybeDelayScan()
+            let scanned = Media.scan(folder: folder)
+            DispatchQueue.main.async {
+                guard let self, self.catalogGeneration == generation else { return }
+                self.items = scanned
+                if let found = scanned.firstIndex(where: { $0.url == url }) {
+                    self.index = found
+                } else if Media.kind(of: url) != nil {
+                    self.items.insert(item, at: 0)
+                    self.index = 0
+                }
+                self.needsDisplay = true
+                self.requestVisibleThumbs()
+            }
+        }
+    }
+
+    func allowNavigation() -> Bool {
+        if exporting {
+            toast = "Finish or cancel the export first"
+            needsDisplay = true
+            return false
+        }
+        if editing || trimming {
+            toast = "Save or cancel the edit first"
+            needsDisplay = true
+            return false
+        }
+        return true
     }
 
     func showCurrent() {
@@ -130,36 +188,33 @@ final class ViewerView: NSView {
         playing = false
         speedMenu = false
         guard let item = current else { needsDisplay = true; return }
+        loadGeneration += 1
+        let generation = loadGeneration
         let scale = window?.backingScaleFactor ?? 2
-        let maxPixel = Int(max(bounds.width, bounds.height) * scale)
         let url = item.url
+        if item.video {
+            imageSize = .zero
+            startVideo(url)
+            requestVisibleThumbs()
+            needsDisplay = true
+            return
+        }
+        let layout = layoutState()
+        let fitSide = max(layout.image.w, layout.image.h)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            if item.video {
-                let poster = Media.videoPoster(url: url)
-                let size = poster.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
-                DispatchQueue.main.async {
-                    guard let self, self.current?.url == url else { return }
-                    self.image = poster
-                    self.imageSize = size
-                    self.startVideo(url)
-                    self.needsDisplay = true
+            let loaded = Media.loadPhoto(url: url, fitPoints: CGFloat(fitSide), scale: scale)
+            DispatchQueue.main.async {
+                guard let self, self.loadGeneration == generation, self.current?.url == url else { return }
+                if let loaded {
+                    self.image = loaded.image
+                    self.imageSize = loaded.size
+                } else {
+                    self.error = "Check the file or try a different format."
                 }
-            } else {
-                let decoded = Media.thumbnail(url: url, maxPixel: max(maxPixel, 64))
-                let size = Media.imageSize(url) ?? .zero
-                DispatchQueue.main.async {
-                    guard let self, self.current?.url == url else { return }
-                    if let decoded {
-                        self.image = decoded
-                        self.imageSize = size
-                    } else {
-                        self.error = "Check the file or try a different format."
-                    }
-                    self.needsDisplay = true
-                }
+                self.needsDisplay = true
             }
         }
-        prefetchThumbs()
+        requestVisibleThumbs()
         needsDisplay = true
     }
 
@@ -175,8 +230,18 @@ final class ViewerView: NSView {
         player.play()
         player.rate = speed
         playing = true
+        if let track = AVURLAsset(url: url).tracks(withMediaType: .video).first {
+            let size = track.naturalSize.applying(track.preferredTransform)
+            imageSize = CGSize(width: abs(size.width), height: abs(size.height))
+        }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
-            self?.needsDisplay = true
+            guard let self else { return }
+            if self.trimming, let player = self.player, player.currentTime().seconds >= self.trimEnd {
+                player.pause()
+                self.playing = false
+            }
+            let footer = CGRect(self.layoutState().footer)
+            self.setNeedsDisplay(footer)
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -199,23 +264,50 @@ final class ViewerView: NSView {
         layer.frame = CGRect(x: CGFloat(dest.x), y: CGFloat(dest.y), width: CGFloat(dest.w), height: CGFloat(dest.h))
     }
 
-    private func prefetchThumbs() {
-        let urls = items.map(\.url)
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            for url in urls.prefix(40) {
-                let img = Media.kind(of: url) == .video ? Media.videoPoster(url: url) : Media.thumbnail(url: url, maxPixel: 240)
-                if let img {
-                    DispatchQueue.main.async {
-                        self?.thumbs[url] = img
-                        self?.needsDisplay = true
-                    }
+    func requestVisibleThumbs() {
+        let layout = layoutState()
+        var wanted: [(URL, Int)] = []
+        if mode == .grid {
+            let cols = max(1, Int(layout.cols))
+            let rowH = max(CGFloat(layout.row), 1)
+            let firstRow = max(0, Int(floor((0 - CGFloat(layout.grid_area.y)) / rowH)) - 1)
+            let lastRow = Int(ceil((bounds.height - CGFloat(layout.grid_area.y)) / rowH)) + 1
+            let start = max(0, firstRow * cols)
+            let end = min(items.count, (lastRow + 1) * cols)
+            if start < end {
+                for item in items[start..<end] {
+                    wanted.append((item.url, Int(CGFloat(layout.cell) * (window?.backingScaleFactor ?? 2))))
                 }
+            }
+        } else if mode == .view, layout.strip.h > 0 {
+            let pitch: CGFloat = 75
+            let cap = max(1, Int((CGFloat(layout.strip.w) - 130) / pitch))
+            let shown = min(items.count, cap)
+            let start = min(max(0, index - shown / 2), max(0, items.count - shown))
+            let end = min(items.count, start + shown)
+            let pixels = Int(65 * (window?.backingScaleFactor ?? 2))
+            if start < end {
+                for item in items[start..<end] { wanted.append((item.url, pixels)) }
+            }
+        }
+        for (url, pixels) in wanted {
+            thumbRequests += 1
+            if let cached = ThumbCache.shared.image(for: url, pixels: pixels) {
+                thumbHits += 1
+                thumbs[url] = cached
+                continue
+            }
+            ThumbCache.shared.request(url: url, pixels: pixels, video: Media.kind(of: url) == .video) { [weak self] image in
+                guard let self, let image else { return }
+                self.thumbDecodes += 1
+                self.thumbs[url] = image
+                self.needsDisplay = true
             }
         }
     }
 
     func step(_ delta: Int) {
-        guard items.count > 1 else { return }
+        guard allowNavigation(), items.count > 1 else { return }
         index = (index + delta + items.count) % items.count
         showCurrent()
     }
@@ -272,8 +364,9 @@ final class ViewerView: NSView {
     }
 
     private func drawPrints(in area: CGRect) {
-        guard let monument = NSImage(contentsOfFile: Bundle.main.path(forResource: "monument", ofType: "jpg") ?? ""),
-              let braies = NSImage(contentsOfFile: Bundle.main.path(forResource: "braies", ofType: "jpg") ?? "") else { return }
+        if homeMonument == nil { homeMonument = NSImage(contentsOfFile: Bundle.main.path(forResource: "monument", ofType: "jpg") ?? "") }
+        if homeBraies == nil { homeBraies = NSImage(contentsOfFile: Bundle.main.path(forResource: "braies", ofType: "jpg") ?? "") }
+        guard let monument = homeMonument, let braies = homeBraies else { return }
         let margin = min(max(area.width * 0.075, 34), 130)
         let avail = area.width - max(margin + 350, area.width * 0.46) - margin * 0.7
         let scale = min(avail / 568, area.height / 465, 1.42)
@@ -520,7 +613,8 @@ final class ViewerView: NSView {
         CGRect(x: 0, y: 51, width: bounds.width, height: 1).fill()
         let cy: CGFloat = 26
         if mode == .home {
-            if let logo = NSImage(contentsOfFile: Bundle.main.path(forResource: "openphotos", ofType: "png") ?? "") {
+            if homeLogo == nil { homeLogo = NSImage(contentsOfFile: Bundle.main.path(forResource: "openphotos", ofType: "png") ?? "") }
+            if let logo = homeLogo {
                 logo.draw(in: CGRect(x: 17, y: cy - 13, width: 26, height: 26))
             }
             drawText("OpenPhotos", in: CGRect(x: 53, y: 0, width: 140, height: 51), size: 18.5, weight: .bold, color: Palette.ink)
@@ -632,8 +726,16 @@ final class ViewerView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        hover = convert(event.locationInWindow, from: nil)
-        needsDisplay = true
+        let next = convert(event.locationInWindow, from: nil)
+        let previous = hover
+        hover = next
+        if previous == nil || hoveredControl(previous!) != hoveredControl(next) {
+            needsDisplay = true
+        }
+    }
+
+    private func hoveredControl(_ point: CGPoint) -> String {
+        "\(Int(point.x / 8)):\(Int(point.y / 8))"
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -642,13 +744,17 @@ final class ViewerView: NSView {
         dragMoved = false
         if speedMenu, handleSpeedClick(p) { return }
         if handleEditorClick(p) { return }
+        if editing && cropping { beginCropDrag(at: p); return }
         if editing && !cropping { beginStroke(at: p); return }
+        if trimming, beginTrimDrag(at: p) { return }
         if handleClick(p, count: event.clickCount) { return }
     }
 
     override func mouseDragged(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         if seeking { seek(to: p); return }
+        if cropDrag != nil { updateCropDrag(at: p); return }
+        if trimDrag != nil { updateTrimDrag(at: p); return }
         if editing && !cropping { continueStroke(at: p); return }
         guard mode == .view, let start = dragStart else { return }
         let dx = p.x - start.x
@@ -662,9 +768,11 @@ final class ViewerView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         if seeking {
-            seek(to: convert(event.locationInWindow, from: nil))
+            seek(to: convert(event.locationInWindow, from: nil), precise: true)
             seeking = false
         }
+        cropDrag = nil
+        trimDrag = nil
         if activeStroke != nil { endStroke() }
         dragStart = nil
     }
@@ -696,8 +804,11 @@ final class ViewerView: NSView {
             if p.x > w - 90 { window?.zoom(nil); return true }
             if p.x > w - 135 { window?.miniaturize(nil); return true }
             if editing || trimming { return false }
-            if mode != .home && p.x < 50 { mode = .home; player?.pause(); needsDisplay = true; return true }
-            if mode != .home && p.x < 90 { onOpenFile?(); return true }
+            if mode != .home && p.x < 50 {
+                guard allowNavigation() else { return true }
+                mode = .home; player?.pause(); needsDisplay = true; return true
+            }
+            if mode != .home && p.x < 90 { if allowNavigation() { onOpenFile?() }; return true }
             if mode == .view && headerButtonRect(offset: 80).contains(p) { info.toggle(); needsDisplay = true; return true }
             if mode == .view && headerButtonRect(offset: 118).contains(p), let path = current?.url.path {
                 rememberFavorite(path)
@@ -720,7 +831,7 @@ final class ViewerView: NSView {
                 let col = i % cols
                 let row = i / cols
                 let cell = CGRect(x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell), y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row), width: CGFloat(layout.cell) - 12, height: CGFloat(layout.row) - 38)
-                if cell.contains(p) { index = i; mode = .view; showCurrent(); return true }
+                if cell.contains(p), allowNavigation() { index = i; mode = .view; showCurrent(); return true }
             }
         }
         if mode == .view {
@@ -746,6 +857,14 @@ final class ViewerView: NSView {
                         view = op_view_fit(view)
                     } else if CGRect(x: zx + 199, y: footer.midY - 17, width: labeled ? 86 : 34, height: 34).contains(p) {
                         view = op_view_rotate(view, 1)
+                    } else if !compact && CGRect(x: zx + (labeled ? 52 : 0) + 93, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        beginEdit()
+                        cropping = true
+                        cropSession = true
+                    } else if !compact && CGRect(x: zx + (labeled ? 52 : 0) + 133, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        toggleCompare()
+                    } else if CGRect(x: footer.width - 90, y: footer.midY - 17, width: 34, height: 34).contains(p) {
+                        toggleSlideshow()
                     } else if p.x > footer.width - 66 {
                         window?.toggleFullScreen(nil)
                     }
@@ -762,7 +881,7 @@ final class ViewerView: NSView {
                 if p.x < x - 10 { step(-1); return true }
                 if p.x > x + CGFloat(shown) * pitch { step(1); return true }
                 let i = start + Int((p.x - x) / pitch)
-                if items.indices.contains(i) { index = i; showCurrent() }
+                if items.indices.contains(i), allowNavigation() { index = i; showCurrent() }
                 return true
             }
             if count == 2 && current?.video != true {
@@ -843,12 +962,13 @@ final class ViewerView: NSView {
         needsDisplay = true
     }
 
-    func seek(to point: CGPoint) {
+    func seek(to point: CGPoint, precise: Bool = false) {
         guard let player, let duration = player.currentItem?.duration.seconds, duration > 0 else { return }
         let layout = layoutState()
         let width = max(CGFloat(layout.footer.w) - 44, 1)
         let fraction = min(max((point.x - 22) / width, 0), 1)
-        player.seek(to: CMTime(seconds: Double(fraction) * duration, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        let tolerance = precise ? CMTime.zero : CMTime(seconds: 0.15, preferredTimescale: 600)
+        player.seek(to: CMTime(seconds: Double(fraction) * duration, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance)
         needsDisplay = true
     }
 
@@ -861,7 +981,7 @@ final class ViewerView: NSView {
             else if speedMenu { speedMenu = false; needsDisplay = true }
             else if exporting { PhotoExport.cancelExport(); exporting = false; toast = "Export cancelled"; needsDisplay = true }
             else if editing || trimming { cancelEdit() }
-            else if mode != .home { mode = mode == .view ? .grid : .home; needsDisplay = true }
+            else if mode != .home, allowNavigation() { mode = mode == .view ? .grid : .home; needsDisplay = true }
         case "c", "C":
             toggleCompare()
         case "x", "X":
@@ -888,10 +1008,15 @@ final class ViewerView: NSView {
         case "t", "T":
             strip.toggle(); needsDisplay = true
         case "i", "I":
-            if trimming { trimStart = player?.currentTime().seconds ?? trimStart; needsDisplay = true }
-            else { info.toggle(); needsDisplay = true }
+            if trimming {
+                trimStart = min(player?.currentTime().seconds ?? trimStart, trimEnd - 0.1)
+                needsDisplay = true
+            } else { info.toggle(); needsDisplay = true }
         case "o", "O":
-            if trimming { trimEnd = player?.currentTime().seconds ?? trimEnd; needsDisplay = true }
+            if trimming {
+                trimEnd = max(player?.currentTime().seconds ?? trimEnd, trimStart + 0.1)
+                needsDisplay = true
+            }
         case "0":
             if trimming {
                 trimStart = 0
@@ -899,8 +1024,10 @@ final class ViewerView: NSView {
                 needsDisplay = true
             }
         case "v":
+            if cmd { pasteFromClipboard(); return }
             if current?.video == true { speedMenu.toggle(); needsDisplay = true }
         case "V":
+            if cmd { pasteFromClipboard(); return }
             if current?.video == true { applySpeed(1) }
         case "l", "L":
             if current?.video == true { looping.toggle(); needsDisplay = true }
@@ -911,7 +1038,8 @@ final class ViewerView: NSView {
                 rememberFavorite(path)
             }
         case " ":
-            if current?.video == true { togglePlay() }
+            if trimming { previewTrim() }
+            else if current?.video == true { togglePlay() }
         case String(UnicodeScalar(NSLeftArrowFunctionKey)!):
             if cmd, current?.video == true { seek(-5) } else { step(-1) }
         case String(UnicodeScalar(NSRightArrowFunctionKey)!):

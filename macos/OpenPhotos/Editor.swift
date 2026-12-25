@@ -27,11 +27,28 @@ enum PhotoExport {
     ]
 
     static var testFailAfterTemporary = false
-    private static var activeExport: AVAssetExportSession?
-    private static var exportCancelled = false
+    static var testBeforePublish: (() -> Void)?
+    private static var activeJob: ExportJob?
+    private static var destinationsInFlight = Set<String>()
+
+    final class ExportJob {
+        let destination: URL
+        let existed: Bool
+        let identity: NSObject?
+        var cancelled = false
+        var session: AVAssetExportSession?
+
+        init(destination: URL, existed: Bool, identity: NSObject?) {
+            self.destination = destination
+            self.existed = existed
+            self.identity = identity
+        }
+    }
 
     static func saveCopy(source: URL, turns: Int, crop: CGRect?, strokes: [Stroke], to destination: URL) throws {
         try assertDistinctCopy(source: source, destination: destination)
+        let job = try beginJob(destination: destination)
+        defer { endJob(job) }
         guard let image = Media.thumbnail(url: source.resolvingSymlinksInPath(), maxPixel: 20000) else {
             throw exportError(2, "Couldn't read the photo.")
         }
@@ -52,13 +69,15 @@ enum PhotoExport {
         if testFailAfterTemporary {
             throw exportError(6, "The copy could not be finished.")
         }
-        try publish(scratch.file, to: destination)
+        testBeforePublish?()
+        try publish(scratch.file, to: destination, job: job)
     }
 
     static func exportClip(source: URL, start: Double, end: Double, keepAudio: Bool, to destination: URL, completion: @escaping (Error?) -> Void) {
-        exportCancelled = false
+        let job: ExportJob
         do {
             try assertDistinctCopy(source: source, destination: destination)
+            job = try beginJob(destination: destination)
         } catch {
             completion(error)
             return
@@ -67,6 +86,7 @@ enum PhotoExport {
         do {
             scratch = try makeScratch(for: destination)
         } catch {
+            endJob(job)
             completion(error)
             return
         }
@@ -85,53 +105,79 @@ enum PhotoExport {
             }
         } catch {
             scratch.cleanup()
+            endJob(job)
             completion(error)
             return
         }
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             scratch.cleanup()
+            endJob(job)
             completion(exportError(5, "Couldn't start the export."))
             return
         }
-        activeExport = export
+        job.session = export
+        activeJob = job
         export.outputURL = scratch.file
         export.outputFileType = .mp4
-        if exportCancelled {
+        if job.cancelled {
             export.cancelExport()
         }
         export.exportAsynchronously {
-            let cancelled = exportCancelled || export.status == .cancelled
+            let cancelled = job.cancelled || export.status == .cancelled
             let failure = export.error
-            activeExport = nil
+            if self.activeJob === job { self.activeJob = nil }
             if cancelled {
                 scratch.cleanup()
+                self.endJob(job)
                 completion(exportError(7, "The clip export was cancelled."))
                 return
             }
             if let failure {
                 scratch.cleanup()
+                self.endJob(job)
                 completion(failure)
                 return
             }
             if testFailAfterTemporary {
                 scratch.cleanup()
+                self.endJob(job)
                 completion(exportError(6, "The copy could not be finished."))
                 return
             }
             do {
-                try publish(scratch.file, to: destination)
+                self.testBeforePublish?()
+                try self.publish(scratch.file, to: destination, job: job)
                 scratch.cleanup()
+                self.endJob(job)
                 completion(nil)
             } catch {
                 scratch.cleanup()
+                self.endJob(job)
                 completion(error)
             }
         }
     }
 
     static func cancelExport() {
-        exportCancelled = true
-        activeExport?.cancelExport()
+        activeJob?.cancelled = true
+        activeJob?.session?.cancelExport()
+    }
+
+    private static func beginJob(destination: URL) throws -> ExportJob {
+        let key = destination.standardizedFileURL.path
+        if destinationsInFlight.contains(key) {
+            throw exportError(9, "That copy is already being saved.")
+        }
+        destinationsInFlight.insert(key)
+        let resolved = destination.resolvingSymlinksInPath().standardizedFileURL
+        let existed = FileManager.default.fileExists(atPath: resolved.path)
+        let identity = existed ? (try? resolved.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier) as? NSObject : nil
+        return ExportJob(destination: destination, existed: existed, identity: identity)
+    }
+
+    private static func endJob(_ job: ExportJob) {
+        destinationsInFlight.remove(job.destination.standardizedFileURL.path)
+        if activeJob === job { activeJob = nil }
     }
 
     static func hasAudio(_ url: URL) -> Bool {
@@ -162,12 +208,22 @@ enum PhotoExport {
         return Scratch(directory: directory, file: file)
     }
 
-    private static func publish(_ temporary: URL, to destination: URL) throws {
-        let destination = destination.resolvingSymlinksInPath().standardizedFileURL
-        if FileManager.default.fileExists(atPath: destination.path) {
-            _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporary)
+    private static func publish(_ temporary: URL, to destination: URL, job: ExportJob) throws {
+        if job.cancelled {
+            throw exportError(7, "The clip export was cancelled.")
+        }
+        let resolved = destination.resolvingSymlinksInPath().standardizedFileURL
+        let exists = FileManager.default.fileExists(atPath: resolved.path)
+        if job.existed {
+            let current = (try? resolved.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier) as? NSObject
+            if !exists || current?.isEqual(job.identity) != true {
+                throw exportError(10, "The destination changed while the copy was being saved.")
+            }
+            _ = try FileManager.default.replaceItemAt(resolved, withItemAt: temporary)
+        } else if exists {
+            throw exportError(10, "The destination changed while the copy was being saved.")
         } else {
-            try FileManager.default.moveItem(at: temporary, to: destination)
+            try FileManager.default.moveItem(at: temporary, to: destination.standardizedFileURL)
         }
     }
 
@@ -225,9 +281,10 @@ enum PhotoExport {
 
     static func paint(_ stroke: Stroke, in ctx: CGContext) {
         guard let first = stroke.points.first, let last = stroke.points.last else { return }
-        ctx.setStrokeColor(stroke.color.cgColor)
-        ctx.setFillColor(stroke.color.withAlphaComponent(stroke.tool == .marker ? 0.35 : 1).cgColor)
-        ctx.setLineWidth(stroke.tool == .marker ? stroke.width * 2.2 : stroke.width)
+        let marker = stroke.tool == .marker
+        ctx.setStrokeColor(stroke.color.withAlphaComponent(marker ? 0.42 : 1).cgColor)
+        ctx.setFillColor(stroke.color.withAlphaComponent(marker ? 0.42 : 1).cgColor)
+        ctx.setLineWidth(marker ? stroke.width * 2.2 : stroke.width)
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         switch stroke.tool {
@@ -240,6 +297,18 @@ enum PhotoExport {
             ctx.beginPath()
             ctx.move(to: first)
             ctx.addLine(to: last)
+            ctx.strokePath()
+            let dx = last.x - first.x
+            let dy = last.y - first.y
+            let length = max(hypot(dx, dy), 0.001)
+            let scale = min(stroke.width * 4.2 / length, 0.44)
+            func wing(_ k: CGFloat) -> CGPoint {
+                CGPoint(x: last.x - (dx + k * dy) * scale, y: last.y - (dy - k * dx) * scale)
+            }
+            ctx.beginPath()
+            ctx.move(to: wing(0.62))
+            ctx.addLine(to: last)
+            ctx.addLine(to: wing(-0.62))
             ctx.strokePath()
         case .box:
             ctx.stroke(CGRect(x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x), height: abs(last.y - first.y)))

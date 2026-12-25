@@ -5,17 +5,19 @@ extension ViewerView {
     func beginEdit() {
         guard mode == .view, current != nil else { return }
         if editing || trimming { return }
+        editURL = current?.url
         if current?.video == true {
             trimming = true
             editing = false
             let duration = player?.currentItem?.duration.seconds ?? 0
             trimStart = 0
-            trimEnd = duration.isFinite ? duration : 0
+            trimEnd = duration.isFinite && duration > 0 ? duration : 0
             hasAudio = current.map { PhotoExport.hasAudio($0.url) } ?? false
             keepAudio = hasAudio
             player?.pause()
             playing = false
             loadTrimFrames()
+            if trimEnd <= 0 { refreshTrimDuration() }
         } else {
             editing = true
             trimming = false
@@ -23,6 +25,7 @@ extension ViewerView {
             cropSession = false
             strokes = []
             redoStrokes = []
+            cropRatio = nil
             crop = CGRect(x: 0.08, y: 0.08, width: 0.84, height: 0.84)
         }
         needsDisplay = true
@@ -36,6 +39,9 @@ extension ViewerView {
         trimFrames = []
         activeStroke = nil
         if exporting { PhotoExport.cancelExport(); exporting = false }
+        editURL = nil
+        cropDrag = nil
+        trimDrag = nil
         needsDisplay = true
     }
 
@@ -219,6 +225,7 @@ extension ViewerView {
                 let labels: [CGFloat?] = [nil, 1, 4.0 / 3.0, 3.0 / 2.0, 16.0 / 9.0]
                 for (i, ratio) in labels.enumerated() where CGRect(x: 16 + CGFloat(i) * 52, y: footerY + 14, width: 48, height: 34).contains(p) {
                     cropRatio = ratio
+                    applyCropRatio()
                     needsDisplay = true
                     return true
                 }
@@ -235,10 +242,8 @@ extension ViewerView {
         let duration = player?.currentItem?.duration.seconds ?? trimEnd
         if track.contains(p), duration > 0 {
             let t = Double((p.x - track.minX) / track.width) * duration
-            if abs(t - trimStart) < abs(t - trimEnd) { trimStart = min(t, trimEnd - 0.1) }
-            else { trimEnd = max(t, trimStart + 0.1) }
-            player?.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            needsDisplay = true
+            trimDrag = abs(t - trimStart) <= abs(t - trimEnd) ? .start : .end
+            updateTrimDrag(at: p)
         }
         if hasAudio, keepAudioRect().contains(p) {
             keepAudio.toggle()
@@ -258,10 +263,12 @@ extension ViewerView {
     }
 
     func continueStroke(at p: CGPoint) {
-        guard var stroke = activeStroke, let point = imagePoint(from: p) else { return }
-        if stroke.tool == .pen || stroke.tool == .marker { stroke.points.append(point) }
-        else { stroke.points = [stroke.points[0], point] }
-        activeStroke = stroke
+        guard activeStroke != nil, let point = imagePoint(from: p) else { return }
+        if activeStroke?.tool == .pen || activeStroke?.tool == .marker {
+            activeStroke?.points.append(point)
+        } else if let first = activeStroke?.points.first {
+            activeStroke?.points = [first, point]
+        }
         needsDisplay = true
     }
 
@@ -272,34 +279,48 @@ extension ViewerView {
     }
 
     func saveEdit() {
-        guard let source = current?.url else { return }
+        guard let source = editURL ?? current?.url else { return }
+        let strokes = self.strokes
+        let crop = cropSession ? self.crop : nil
+        let turns = Int(view.turns)
+        let start = trimStart
+        let end = trimEnd
+        let audio = keepAudio
+        let trimmingNow = trimming
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (trimming ? "-clip.mp4" : "-copy.jpg")
+        panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (trimmingNow ? "-clip.mp4" : "-copy.jpg")
         panel.begin { [weak self] response in
             guard let self, response == .OK, let dest = panel.url else { return }
-            do {
-                if self.trimming {
-                    self.exporting = true
-                    PhotoExport.exportClip(source: source, start: self.trimStart, end: self.trimEnd, keepAudio: self.keepAudio, to: dest) { error in
+            if trimmingNow {
+                self.exporting = true
+                PhotoExport.exportClip(source: source, start: start, end: end, keepAudio: audio, to: dest) { error in
+                    DispatchQueue.main.async {
+                        self.exporting = false
+                        if let error, (error as NSError).code == 7 {
+                            self.toast = "Export cancelled"
+                        } else {
+                            self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
+                            if error == nil, self.editURL == source { self.cancelEdit() }
+                        }
+                        self.needsDisplay = true
+                    }
+                }
+            } else {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        try PhotoExport.saveCopy(source: source, turns: turns, crop: crop, strokes: strokes, to: dest)
                         DispatchQueue.main.async {
-                            self.exporting = false
-                            if let error, (error as NSError).code == 7 {
-                                self.toast = "Export cancelled"
-                            } else {
-                                self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
-                                if error == nil { self.cancelEdit() }
-                            }
+                            self.toast = "Saved a copy"
+                            if self.editURL == source { self.cancelEdit() }
+                            self.needsDisplay = true
+                        }
+                    } catch {
+                        DispatchQueue.main.async {
+                            self.toast = error.localizedDescription
                             self.needsDisplay = true
                         }
                     }
-                } else {
-                    try PhotoExport.saveCopy(source: source, turns: Int(self.view.turns), crop: self.cropSession ? self.crop : nil, strokes: self.strokes, to: dest)
-                    self.toast = "Saved a copy"
-                    self.cancelEdit()
                 }
-            } catch {
-                self.toast = error.localizedDescription
-                self.needsDisplay = true
             }
         }
     }
@@ -344,13 +365,14 @@ extension ViewerView {
         if slideTimer != nil {
             slideTimer?.invalidate()
             slideTimer = nil
-        } else {
+        } else if allowNavigation() {
             slideTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.step(1) }
         }
         needsDisplay = true
     }
 
     func pasteFromClipboard() {
+        guard allowNavigation() else { return }
         let board = NSPasteboard.general
         if let url = board.readObjects(forClasses: [NSURL.self], options: nil)?.first as? URL {
             open(url: url)
@@ -366,6 +388,121 @@ extension ViewerView {
         if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
         UserDefaults.standard.set(Array(favorites), forKey: "favorites")
         needsDisplay = true
+    }
+}
+
+enum CropDrag {
+    case move(CGPoint)
+    case resize(CGFloat, CGFloat)
+}
+
+enum TrimEdge { case start, end }
+
+extension ViewerView {
+    func applyCropRatio() {
+        guard let ratio = cropRatio, imageSize.width > 0, imageSize.height > 0 else { return }
+        let imageAspect = imageSize.width / imageSize.height
+        var width = crop.width
+        var height = crop.height
+        if width / max(height, 0.001) * imageAspect > ratio {
+            width = height * ratio / imageAspect
+        } else {
+            height = width * imageAspect / ratio
+        }
+        width = min(max(width, 0.05), 1)
+        height = min(max(height, 0.05), 1)
+        let x = min(max(crop.midX - width / 2, 0), 1 - width)
+        let y = min(max(crop.midY - height / 2, 0), 1 - height)
+        crop = CGRect(x: x, y: y, width: width, height: height)
+        cropSession = true
+    }
+
+    func beginCropDrag(at p: CGPoint) {
+        guard let point = normalizedImagePoint(p) else { return }
+        let handles: [(CGFloat, CGFloat)] = [(0, 0), (1, 0), (0, 1), (1, 1), (0.5, 0), (0.5, 1), (0, 0.5), (1, 0.5)]
+        for handle in handles {
+            let hx = crop.minX + crop.width * handle.0
+            let hy = crop.minY + crop.height * handle.1
+            if hypot(point.x - hx, point.y - hy) < 0.04 {
+                cropDrag = .resize(handle.0, handle.1)
+                return
+            }
+        }
+        if crop.contains(point) { cropDrag = .move(point) }
+    }
+
+    func updateCropDrag(at p: CGPoint) {
+        guard let point = normalizedImagePoint(p), let cropDrag else { return }
+        switch cropDrag {
+        case .move(let start):
+            let dx = point.x - start.x
+            let dy = point.y - start.y
+            crop.origin.x = min(max(crop.origin.x + dx, 0), 1 - crop.width)
+            crop.origin.y = min(max(crop.origin.y + dy, 0), 1 - crop.height)
+            self.cropDrag = .move(point)
+        case .resize(let hx, let hy):
+            var rect = crop
+            if hx == 0 { rect.origin.x = min(point.x, rect.maxX - 0.05); rect.size.width = crop.maxX - rect.origin.x }
+            if hx == 1 { rect.size.width = max(0.05, min(point.x, 1) - rect.origin.x) }
+            if hy == 0 { rect.origin.y = min(point.y, rect.maxY - 0.05); rect.size.height = crop.maxY - rect.origin.y }
+            if hy == 1 { rect.size.height = max(0.05, min(point.y, 1) - rect.origin.y) }
+            crop = rect
+            if cropRatio != nil { applyCropRatio() }
+        }
+        cropSession = true
+        needsDisplay = true
+    }
+
+    func normalizedImagePoint(_ p: CGPoint) -> CGPoint? {
+        let dest = CGRect(imageRect(layoutState()))
+        guard dest.width > 0, dest.height > 0 else { return nil }
+        return CGPoint(x: (p.x - dest.minX) / dest.width, y: (p.y - dest.minY) / dest.height)
+    }
+
+    func beginTrimDrag(at p: CGPoint) -> Bool {
+        let footerY = bounds.height - 118
+        let track = CGRect(x: 36, y: footerY + 13, width: bounds.width - 72, height: 44)
+        guard track.insetBy(dx: -12, dy: -8).contains(p) else { return false }
+        let duration = max(player?.currentItem?.duration.seconds ?? trimEnd, 0.001)
+        let startX = track.minX + track.width * CGFloat(trimStart / duration)
+        let endX = track.minX + track.width * CGFloat(trimEnd / duration)
+        trimDrag = abs(p.x - startX) <= abs(p.x - endX) ? .start : .end
+        updateTrimDrag(at: p)
+        return true
+    }
+
+    func updateTrimDrag(at p: CGPoint) {
+        guard let trimDrag else { return }
+        let track = CGRect(x: 36, y: bounds.height - 118 + 13, width: bounds.width - 72, height: 44)
+        let duration = max(player?.currentItem?.duration.seconds ?? trimEnd, 0.001)
+        let t = min(max(Double((p.x - track.minX) / track.width) * duration, 0), duration)
+        if trimDrag == .start { trimStart = min(t, trimEnd - 0.1) }
+        else { trimEnd = max(t, trimStart + 0.1) }
+        player?.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: CMTime(seconds: 0.12, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 0.12, preferredTimescale: 600))
+        needsDisplay = true
+    }
+
+    func previewTrim() {
+        guard let player else { return }
+        let now = player.currentTime().seconds
+        if now < trimStart || now >= trimEnd - 0.05 {
+            player.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
+        }
+        if playing { player.pause(); playing = false }
+        else { player.play(); playing = true }
+        needsDisplay = true
+    }
+
+    func refreshTrimDuration() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let url = self?.current?.url else { return }
+            let duration = AVURLAsset(url: url).duration.seconds
+            DispatchQueue.main.async {
+                guard let self, self.trimming, duration.isFinite, duration > 0 else { return }
+                if self.trimEnd <= 0 { self.trimEnd = duration }
+                self.needsDisplay = true
+            }
+        }
     }
 }
 

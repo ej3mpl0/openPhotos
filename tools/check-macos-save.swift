@@ -125,6 +125,30 @@ struct CheckSave {
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".partial") && $0 != ".copia.jpg.partial" && $0 != ".folder-copy.jpg.partial" }
         guard leftovers.isEmpty else { throw CheckError("temporary export was left behind") }
 
+        let swapped = root.appendingPathComponent("swapped.jpg")
+        try Data("before-swap".utf8).write(to: swapped)
+        PhotoExport.testBeforePublish = {
+            try? FileManager.default.removeItem(at: swapped)
+            try? Data("after-swap".utf8).write(to: swapped)
+        }
+        do {
+            try PhotoExport.saveCopy(source: source, turns: 0, crop: nil, strokes: [], to: swapped)
+            throw CheckError("a destination replaced during save was overwritten")
+        } catch is CheckError {
+            throw CheckError("a destination replaced during save was overwritten")
+        } catch {}
+        PhotoExport.testBeforePublish = nil
+        guard try Data(contentsOf: swapped) == Data("after-swap".utf8) else { throw CheckError("replacement destination was changed") }
+
+        let again = root.appendingPathComponent("after-cancel.mp4")
+        try exportAndWait(source: clip, start: 0.1, end: 0.8, keepAudio: true, to: again)
+        try assertOpensVideo(again)
+
+        let square = root.appendingPathComponent("square.jpg")
+        try PhotoExport.saveCopy(source: source, turns: 0, crop: CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5 * 960 / 720), strokes: [], to: square)
+        guard let squareImage = Media.thumbnail(url: square, maxPixel: 4000) else { throw CheckError("square crop did not open") }
+        guard abs(squareImage.width - squareImage.height) <= 2 else { throw CheckError("1:1 crop was not square: \(squareImage.width)x\(squareImage.height)") }
+
         print("save-a-copy checks passed")
     }
 
