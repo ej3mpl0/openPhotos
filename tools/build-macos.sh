@@ -37,3 +37,13 @@ swiftc -O -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" \
 
 codesign --force --sign - "dist/macos/$ARCH/OpenPhotos.app"
 echo "built dist/macos/$ARCH/OpenPhotos.app"
+
+if [[ "$ARCH" == "$(uname -m)" || ( "$ARCH" == arm64 && "$(uname -m)" == arm64 ) ]]; then
+  swiftc -parse-as-library \
+    macos/OpenPhotos/Media.swift \
+    macos/OpenPhotos/Editor.swift \
+    tools/check-macos-save.swift \
+    -framework AppKit -framework ImageIO -framework AVFoundation -framework CryptoKit \
+    -o /tmp/openphotos-check-save
+  /tmp/openphotos-check-save
+fi

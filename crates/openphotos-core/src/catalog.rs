@@ -5,8 +5,9 @@ use std::{
 };
 
 pub const PHOTO: &[&str] = &[
-    "jpg", "jpeg", "jpe", "jfif", "png", "apng", "bmp", "dib", "gif", "tif", "tiff", "webp", "heic",
-    "heif", "avif", "ico", "svg", "dng", "cr2", "cr3", "arw", "nef", "orf", "raf", "rw2", "raw",
+    "jpg", "jpeg", "jpe", "jfif", "png", "apng", "bmp", "dib", "gif", "tif", "tiff", "webp",
+    "heic", "heif", "avif", "ico", "svg", "dng", "cr2", "cr3", "arw", "nef", "orf", "raf", "rw2",
+    "raw",
 ];
 pub const VIDEO: &[&str] = &[
     "mp4", "m4v", "mov", "avi", "mkv", "webm", "mpg", "mpeg", "m2ts", "mts", "3gp",

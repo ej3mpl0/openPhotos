@@ -129,7 +129,13 @@ pub extern "C" fn op_layout(input: OpLayoutInput) -> OpLayout {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn op_view_scale(view: OpView, area: OpRect, width: u32, height: u32, dpi: f32) -> f32 {
+pub extern "C" fn op_view_scale(
+    view: OpView,
+    area: OpRect,
+    width: u32,
+    height: u32,
+    dpi: f32,
+) -> f32 {
     guard(1., || {
         view_of(view).scale(rect_of(area), Size::new(width, height), dpi)
     })
@@ -181,7 +187,13 @@ pub extern "C" fn op_view_zoom_at(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn op_view_drag(view: OpView, area: OpRect, image: OpRect, dx: f32, dy: f32) -> OpView {
+pub extern "C" fn op_view_drag(
+    view: OpView,
+    area: OpRect,
+    image: OpRect,
+    dx: f32,
+    dy: f32,
+) -> OpView {
     guard(view, || {
         let mut next = view_of(view);
         next.drag(rect_of(area), rect_of(image), pt(dx, dy));

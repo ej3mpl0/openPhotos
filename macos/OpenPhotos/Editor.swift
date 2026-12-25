@@ -27,7 +27,9 @@ enum PhotoExport {
     ]
 
     static func saveCopy(source: URL, turns: Int, crop: CGRect?, strokes: [Stroke], to destination: URL) throws {
-        guard source.standardizedFileURL != destination.standardizedFileURL else {
+        let source = source.resolvingSymlinksInPath().standardizedFileURL
+        let destination = destination.resolvingSymlinksInPath().standardizedFileURL
+        guard source != destination else {
             throw NSError(domain: "OpenPhotos", code: 1, userInfo: [NSLocalizedDescriptionKey: "Save a copy cannot replace the original."])
         }
         guard let image = Media.thumbnail(url: source, maxPixel: 20000) else {
@@ -36,14 +38,28 @@ enum PhotoExport {
         let rotated = rotate(image, turns: turns)
         let drawn = draw(strokes, on: rotated)
         let cropped = cropImage(drawn, crop: crop)
+        let folder = destination.deletingLastPathComponent()
+        let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).partial")
+        try? FileManager.default.removeItem(at: temporary)
         let type = destination.pathExtension.lowercased() == "png" ? UTType.png.identifier : UTType.jpeg.identifier
-        guard let dest = CGImageDestinationCreateWithURL(destination as CFURL, type as CFString, 1, nil) else {
+        guard let dest = CGImageDestinationCreateWithURL(temporary as CFURL, type as CFString, 1, nil) else {
             throw NSError(domain: "OpenPhotos", code: 3, userInfo: [NSLocalizedDescriptionKey: "Couldn't create the copy."])
         }
         let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.92]
         CGImageDestinationAddImage(dest, cropped, options as CFDictionary)
         if !CGImageDestinationFinalize(dest) {
+            try? FileManager.default.removeItem(at: temporary)
             throw NSError(domain: "OpenPhotos", code: 4, userInfo: [NSLocalizedDescriptionKey: "Couldn't write the copy."])
+        }
+        do {
+            if FileManager.default.fileExists(atPath: destination.path) {
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporary)
+            } else {
+                try FileManager.default.moveItem(at: temporary, to: destination)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: temporary)
+            throw error
         }
     }
 

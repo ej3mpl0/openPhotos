@@ -196,24 +196,25 @@ impl Layout {
         rect(x, self.image.cy() - 22., 40., 44.)
     }
     pub fn new(app: &App, screen: Rect) -> Self {
-        let computed = openphotos_core::layout::Layout::compute(openphotos_core::layout::LayoutInput {
-            width: screen.w,
-            height: screen.h,
-            fullscreen: app.fullscreen,
-            view: app.mode == Mode::View,
-            editing: app.in_editor(),
-            controls: app.controls,
-            video: app.catalog.current().is_some_and(|item| item.video),
-            error: app.error.is_some(),
-            strip: app.prefs.strip,
-            catalog_len: app.catalog.len(),
-            trim: app.trim.is_some(),
-            photo_edit: app.photo.is_some(),
-            cropping: app.cropping(),
-            info: app.info,
-            compare: app.compare.is_some(),
-            tile: app.prefs.tile,
-        });
+        let computed =
+            openphotos_core::layout::Layout::compute(openphotos_core::layout::LayoutInput {
+                width: screen.w,
+                height: screen.h,
+                fullscreen: app.fullscreen,
+                view: app.mode == Mode::View,
+                editing: app.in_editor(),
+                controls: app.controls,
+                video: app.catalog.current().is_some_and(|item| item.video),
+                error: app.error.is_some(),
+                strip: app.prefs.strip,
+                catalog_len: app.catalog.len(),
+                trim: app.trim.is_some(),
+                photo_edit: app.photo.is_some(),
+                cropping: app.cropping(),
+                info: app.info,
+                compare: app.compare.is_some(),
+                tile: app.prefs.tile,
+            });
         Self {
             screen,
             top: computed.top,
