@@ -49,12 +49,15 @@ enum PhotoExport {
         try assertDistinctCopy(source: source, destination: destination)
         let job = try beginJob(destination: destination)
         defer { endJob(job) }
-        guard let image = Media.thumbnail(url: source.resolvingSymlinksInPath(), maxPixel: 20000) else {
+        let resolved = source.resolvingSymlinksInPath()
+        guard let sourceSize = Media.imageSize(resolved) else {
             throw exportError(2, "Couldn't read the photo.")
         }
-        let rotated = rotate(image, turns: turns)
-        let drawn = draw(strokes, on: rotated)
-        let cropped = cropImage(drawn, crop: crop)
+        let maxPixel = Int(max(sourceSize.width, sourceSize.height))
+        guard let image = Media.thumbnail(url: resolved, maxPixel: max(maxPixel, 1)) else {
+            throw exportError(2, "Couldn't read the photo.")
+        }
+        let composed = try compose(image, turns: turns, crop: crop, strokes: strokes)
         let scratch = try makeScratch(for: destination)
         defer { scratch.cleanup() }
         let type = destination.pathExtension.lowercased() == "png" ? UTType.png.identifier : UTType.jpeg.identifier
@@ -62,7 +65,7 @@ enum PhotoExport {
             throw exportError(3, "Couldn't create the copy.")
         }
         let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.92]
-        CGImageDestinationAddImage(dest, cropped, options as CFDictionary)
+        CGImageDestinationAddImage(dest, composed, options as CFDictionary)
         if !CGImageDestinationFinalize(dest) {
             throw exportError(4, "Couldn't write the copy.")
         }
@@ -254,29 +257,44 @@ enum PhotoExport {
         NSError(domain: "OpenPhotos", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
-    private static func rotate(_ image: CGImage, turns: Int) -> CGImage {
+    private static func compose(_ image: CGImage, turns: Int, crop: CGRect?, strokes: [Stroke]) throws -> CGImage {
         let turns = ((turns % 4) + 4) % 4
-        if turns == 0 { return image }
         let swap = turns % 2 == 1
-        let width = swap ? image.height : image.width
-        let height = swap ? image.width : image.height
-        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
-        ctx.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+        let rotatedW = swap ? image.height : image.width
+        let rotatedH = swap ? image.width : image.height
+        let cropRect: CGRect
+        if let crop {
+            cropRect = CGRect(
+                x: crop.minX * CGFloat(rotatedW),
+                y: crop.minY * CGFloat(rotatedH),
+                width: crop.width * CGFloat(rotatedW),
+                height: crop.height * CGFloat(rotatedH)
+            ).integral
+        } else {
+            cropRect = CGRect(x: 0, y: 0, width: rotatedW, height: rotatedH)
+        }
+        let width = max(Int(cropRect.width), 1)
+        let height = max(Int(cropRect.height), 1)
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw exportError(11, "Couldn't reserve memory for the copy.")
+        }
+        ctx.saveGState()
+        ctx.translateBy(x: -cropRect.minX, y: -cropRect.minY)
+        ctx.translateBy(x: CGFloat(rotatedW) / 2, y: CGFloat(rotatedH) / 2)
         ctx.rotate(by: CGFloat(turns) * .pi / 2)
         ctx.draw(image, in: CGRect(x: -CGFloat(image.width) / 2, y: -CGFloat(image.height) / 2, width: CGFloat(image.width), height: CGFloat(image.height)))
-        return ctx.makeImage() ?? image
-    }
-
-    private static func draw(_ strokes: [Stroke], on image: CGImage) -> CGImage {
-        guard !strokes.isEmpty else { return image }
-        let width = image.width
-        let height = image.height
-        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        ctx.translateBy(x: 0, y: CGFloat(height))
-        ctx.scaleBy(x: 1, y: -1)
-        for stroke in strokes { paint(stroke, in: ctx) }
-        return ctx.makeImage() ?? image
+        ctx.restoreGState()
+        if !strokes.isEmpty {
+            ctx.saveGState()
+            ctx.translateBy(x: -cropRect.minX, y: CGFloat(cropRect.maxY))
+            ctx.scaleBy(x: 1, y: -1)
+            for stroke in strokes { paint(stroke, in: ctx) }
+            ctx.restoreGState()
+        }
+        guard let output = ctx.makeImage() else {
+            throw exportError(11, "Couldn't reserve memory for the copy.")
+        }
+        return output
     }
 
     static func paint(_ stroke: Stroke, in ctx: CGContext) {

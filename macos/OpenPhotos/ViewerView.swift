@@ -86,7 +86,7 @@ final class ViewerView: NSView {
     var looping = false
     var speedMenu = false
     var exporting = false
-    var trimFrames: [CGImage] = []
+    var trimFrames: [CGImage?] = []
     var editURL: URL?
     var catalogGeneration = 0
     var loadGeneration = 0
@@ -220,9 +220,10 @@ final class ViewerView: NSView {
             return
         }
         let layout = layoutState()
-        let fitSide = max(layout.image.w, layout.image.h)
+        let area = layout.image
+        let zoom = view.has_zoom == 0 ? nil : CGFloat(view.zoom)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let loaded = Media.loadPhoto(url: url, fitPoints: CGFloat(fitSide), scale: scale)
+            let loaded = Media.loadPhoto(url: url, areaWidth: CGFloat(area.w), areaHeight: CGFloat(area.h), scale: scale, zoom: zoom)
             DispatchQueue.main.async {
                 guard let self, self.loadGeneration == generation, self.current?.url == url else { return }
                 if let loaded {
@@ -250,9 +251,18 @@ final class ViewerView: NSView {
         player.play()
         player.rate = speed
         playing = true
-        if let track = AVURLAsset(url: url).tracks(withMediaType: .video).first {
-            let size = track.naturalSize.applying(track.preferredTransform)
-            imageSize = CGSize(width: abs(size.width), height: abs(size.height))
+        let asset = AVURLAsset(url: url)
+        Task {
+            guard let track = try? await asset.loadTracks(withMediaType: .video).first else { return }
+            let natural = (try? await track.load(.naturalSize)) ?? .zero
+            let transform = (try? await track.load(.preferredTransform)) ?? .identity
+            let size = natural.applying(transform)
+            await MainActor.run {
+                guard self.current?.url == url else { return }
+                self.imageSize = CGSize(width: abs(size.width), height: abs(size.height))
+                self.placeVideo()
+                self.needsDisplay = true
+            }
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -805,6 +815,7 @@ final class ViewerView: NSView {
         let factor: Float = event.scrollingDeltaY > 0 ? 1.12 : 1 / 1.12
         view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(p.x), Float(p.y), current * factor)
         needsDisplay = true
+        requestSharperPhoto()
     }
 
     override func magnify(with event: NSEvent) {
@@ -814,6 +825,28 @@ final class ViewerView: NSView {
         let current = op_view_scale(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi())
         view = op_view_zoom_at(view, layout.image, UInt32(imageSize.width), UInt32(imageSize.height), dpi(), Float(p.x), Float(p.y), current * Float(1 + event.magnification))
         needsDisplay = true
+        requestSharperPhoto()
+    }
+
+    private func requestSharperPhoto() {
+        guard let item = current, !item.video, let image else { return }
+        let layout = layoutState()
+        let drawn = imageRect(layout)
+        let needed = Int(ceil(CGFloat(max(drawn.w, drawn.h)) * CGFloat(dpi())))
+        guard needed > max(image.width, image.height) + 8 else { return }
+        let generation = loadGeneration
+        let url = item.url
+        let area = layout.image
+        let zoom = view.has_zoom == 0 ? nil : CGFloat(view.zoom)
+        let scale = CGFloat(dpi())
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let loaded = Media.loadPhoto(url: url, areaWidth: CGFloat(area.w), areaHeight: CGFloat(area.h), scale: scale, zoom: zoom)
+            DispatchQueue.main.async {
+                guard let self, self.loadGeneration == generation, self.current?.url == url, let loaded else { return }
+                self.image = loaded.image
+                self.needsDisplay = true
+            }
+        }
     }
 
     @discardableResult

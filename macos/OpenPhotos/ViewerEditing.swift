@@ -118,7 +118,7 @@ extension ViewerView {
         let cell = track.width / CGFloat(samples)
         for i in 0..<samples {
             let slice = CGRect(x: track.minX + CGFloat(i) * cell, y: track.minY, width: cell, height: track.height)
-            if trimFrames.indices.contains(i) { drawCG(trimFrames[i], in: slice) }
+            if trimFrames.indices.contains(i), let frame = trimFrames[i] { drawCG(frame, in: slice) }
         }
         let duration = max(player?.currentItem?.duration.seconds ?? trimEnd, 0.001)
         let x0 = track.minX + track.width * CGFloat(trimStart / duration)
@@ -346,10 +346,9 @@ extension ViewerView {
                     frames[i] = last
                 }
             }
-            let ready = frames.compactMap { $0 }
             DispatchQueue.main.async {
                 guard let self, self.current?.url == url, self.trimming else { return }
-                self.trimFrames = ready
+                self.trimFrames = frames
                 self.needsDisplay = true
             }
         }

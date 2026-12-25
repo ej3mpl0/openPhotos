@@ -67,7 +67,7 @@ enum Media {
         }
     }
 
-    static func loadPhoto(url: URL, fitPoints: CGFloat, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
+    static func loadPhoto(url: URL, areaWidth: CGFloat, areaHeight: CGFloat, scale: CGFloat, zoom: CGFloat?) -> (image: CGImage, size: CGSize)? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
         let rawW = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue ?? 0
@@ -75,7 +75,9 @@ enum Media {
         let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
         let size = [5, 6, 7, 8].contains(orientation) ? CGSize(width: rawH, height: rawW) : CGSize(width: rawW, height: rawH)
         let longest = max(size.width, size.height)
-        let requested = max(64, Int(ceil(max(fitPoints, 1) * max(scale, 1))))
+        let fit = min(areaWidth / max(size.width, 1), areaHeight / max(size.height, 1))
+        let pointScale = zoom ?? min(fit, 1 / max(scale, 1))
+        let requested = max(64, Int(ceil(longest * pointScale * max(scale, 1))))
         let maxPixel = Int(min(longest, CGFloat(requested)))
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

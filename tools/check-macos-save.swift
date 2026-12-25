@@ -149,6 +149,11 @@ struct CheckSave {
         guard let squareImage = Media.thumbnail(url: square, maxPixel: 4000) else { throw CheckError("square crop did not open") }
         guard abs(squareImage.width - squareImage.height) <= 2 else { throw CheckError("1:1 crop was not square: \(squareImage.width)x\(squareImage.height)") }
 
+        let turned = root.appendingPathComponent("turned.jpg")
+        try PhotoExport.saveCopy(source: source, turns: 1, crop: nil, strokes: [], to: turned)
+        guard let turnedImage = Media.thumbnail(url: turned, maxPixel: 4000) else { throw CheckError("rotated copy did not open") }
+        guard turnedImage.width == 720, turnedImage.height == 960 else { throw CheckError("rotated copy was \(turnedImage.width)x\(turnedImage.height)") }
+
         print("save-a-copy checks passed")
     }
 
