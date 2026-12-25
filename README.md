@@ -5,7 +5,7 @@
 <h1 align="center">OpenPhotos</h1>
 
 <p align="center">
-  A lightweight photo and video viewer for Windows, written in Rust.<br>
+  A lightweight photo and video viewer. Available for Windows, with macOS in development.<br>
   Browse a folder, compare shots, mark up a photo or trim a video. No library import required.
 </p>
 
@@ -14,12 +14,25 @@
   · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.0/OpenPhotos-1.1.0-windows-x64.zip">Portable ZIP</a>
   · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
   · <a href="docs/benchmarks/README.md">Benchmarks</a>
+  · <a href="#platforms">macOS development</a>
   · <a href="https://github.com/ej3mpl0/openPhotos/releases">Releases</a>
 </p>
 
 ![OpenPhotos displaying Lake Braies with a filmstrip of the current folder](docs/images/01-viewer.jpg)
 
 **[New in 1.1.0](docs/releases/1.1.0.md)** · Press **Ctrl+E** to mark up a photo or trim a video. Both editors save a separate copy.
+
+## Platforms
+
+| Platform | Status | Where to start |
+| --- | --- | --- |
+| Windows x64 | Stable · 1.1.0 | [Release and downloads](https://github.com/ej3mpl0/openPhotos/releases/tag/v1.1.0) · [Build on Windows](#build-and-contribute) |
+| macOS · Apple Silicon | In development · arm64 | [Mac port](https://github.com/ej3mpl0/openPhotos/pull/1) · `./tools/build-macos.sh arm64` |
+| macOS · Intel | In development · x86_64 | [Mac port](https://github.com/ej3mpl0/openPhotos/pull/1) · `./tools/build-macos.sh x86_64` |
+
+Both Mac builds use the same source. The Mac commands apply to a checkout containing the port. [Development guide](AGENTS.md) · [macOS specification in Spanish](docs/es-ES/macos.md) · [Desktop checks](https://github.com/ej3mpl0/openPhotos/actions/workflows/desktop.yml)
+
+The screenshots, shortcuts, benchmarks and installation instructions below describe the Windows release.
 
 ## Start with a photo
 
@@ -107,7 +120,7 @@ cargo build --release --locked
 
 Run `build.ps1` before packaging. The desktop tests require a Windows session and FFmpeg to generate synthetic clips. The distributed viewer uses Windows components and runs without FFmpeg, Node.js or a background service.
 
-Found a bug? [Open an issue](https://github.com/ej3mpl0/openPhotos/issues) with your Windows version, the file format and steps to reproduce it. Please leave out private photos and personal paths.
+Found a bug? [Open an issue](https://github.com/ej3mpl0/openPhotos/issues) with your operating system, CPU architecture, app version, file format and steps to reproduce it. Please leave out private photos and personal paths.
 
 ## License and credits
 
