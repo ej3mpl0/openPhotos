@@ -7,6 +7,20 @@ final class ViewerView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        registerForDraggedTypes([.fileURL])
+        favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let url = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil)?.first as? URL else { return false }
+        open(url: url)
+        return true
+    }
+
     var mode: Mode = .home
     var items: [MediaItem] = []
     var index = 0
@@ -25,6 +39,25 @@ final class ViewerView: NSView {
     var onOpenFile: (() -> Void)?
     var onOpenFolder: (() -> Void)?
     var onNeedsRedraw: (() -> Void)?
+    var editing = false
+    var cropping = false
+    var trimming = false
+    var tool: DrawTool = .pen
+    var swatch = 2
+    var inkWidth: CGFloat = 8
+    var strokes: [Stroke] = []
+    var redoStrokes: [Stroke] = []
+    var activeStroke: Stroke?
+    var crop = CGRect(x: 0.08, y: 0.08, width: 0.84, height: 0.84)
+    var cropRatio: CGFloat?
+    var compareItem: MediaItem?
+    var compareImage: CGImage?
+    var trimStart = 0.0
+    var trimEnd = 0.0
+    var help = false
+    var slideTimer: Timer?
+    var benchWritten = false
+    var toast: String?
 
     private var dragStart: CGPoint?
     private var dragMoved = false
@@ -40,17 +73,17 @@ final class ViewerView: NSView {
             height: Float(bounds.height),
             fullscreen: window?.styleMask.contains(.fullScreen) == true ? 1 : 0,
             view: mode == .view ? 1 : 0,
-            editing: 0,
+            editing: editing || trimming ? 1 : 0,
             controls: 1,
             video: video ? 1 : 0,
             error: error == nil ? 0 : 1,
             strip: strip ? 1 : 0,
             catalog_len: UInt32(items.count),
-            trim: 0,
-            photo_edit: 0,
-            cropping: 0,
+            trim: trimming ? 1 : 0,
+            photo_edit: editing ? 1 : 0,
+            cropping: cropping ? 1 : 0,
             info: info ? 1 : 0,
-            compare: 0,
+            compare: compareItem == nil ? 0 : 1,
             tile: 180
         ))
     }
@@ -171,7 +204,10 @@ final class ViewerView: NSView {
         case .view: drawViewer(layout)
         }
         drawTop(layout)
+        if help { drawHelp() }
+        if let toast { drawText(toast, in: CGRect(x: bounds.midX - 160, y: bounds.height - 96, width: 320, height: 28), size: 13, weight: .medium, color: Palette.ink, align: .center) }
         placeVideo()
+        noteBenchFrame()
     }
 
     private func drawHome(_ layout: OpLayout) {
@@ -233,8 +269,17 @@ final class ViewerView: NSView {
     private func drawViewer(_ layout: OpLayout) {
         Palette.mat.setFill()
         CGRect(layout.stage).fill()
+        if compareItem != nil, let compareImage {
+            let pinned = CGRect(layout.pinned)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: pinned).addClip()
+            compareImage.drawFitting(in: pinned.insetBy(dx: 8, dy: 8))
+            NSGraphicsContext.restoreGraphicsState()
+            Palette.bar.setFill()
+            CGRect(x: pinned.maxX, y: pinned.minY, width: 1, height: pinned.height).fill()
+        }
         if let image, current?.video != true || playerLayer == nil {
-            let dest = imageRect(layout)
+            let dest = editing ? imageRect(layout) : imageRect(layout)
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: CGRect(layout.image)).addClip()
             let rect = CGRect(dest)
@@ -254,6 +299,8 @@ final class ViewerView: NSView {
                 drawCG(image, in: drawRect)
                 NSGraphicsContext.restoreGraphicsState()
             }
+            drawStrokes(in: CGRect(dest))
+            if cropping { drawCrop(in: CGRect(dest)) }
             NSGraphicsContext.restoreGraphicsState()
         } else if error != nil {
             drawText(current?.video == true ? "Couldn't play the video" : "Couldn't open the image", in: CGRect(x: CGFloat(layout.image.x) + 14, y: CGFloat(layout.image.y + layout.image.h / 2) - 10, width: CGFloat(layout.image.w) - 28, height: 32), size: 21, weight: .semibold, color: Palette.ink, align: .center)
@@ -265,7 +312,10 @@ final class ViewerView: NSView {
         if layout.footer.h > 0 {
             Palette.bar.setFill()
             CGRect(layout.footer).fill()
-            if current?.video == true { drawVideoFooter(layout) } else { drawPhotoFooter(layout) }
+            if trimming { drawTrimFooter(layout) }
+            else if editing { drawEditorFooter(layout) }
+            else if current?.video == true { drawVideoFooter(layout) }
+            else { drawPhotoFooter(layout) }
         }
     }
 
@@ -408,7 +458,7 @@ final class ViewerView: NSView {
         } else {
             iconButton(CGRect(x: 12, y: cy - 17, width: 34, height: 34), .home)
             iconButton(CGRect(x: 51, y: cy - 17, width: 34, height: 34), mode == .view ? .folder : .photo)
-            if mode == .view {
+            if mode == .view && !editing && !trimming {
                 let title = current?.video == true ? "Trim" : "Edit"
                 let edit = CGRect(x: 109, y: cy - 16, width: 82, height: 32)
                 Palette.selected.setFill()
@@ -418,6 +468,14 @@ final class ViewerView: NSView {
             }
             let title = mode == .view ? (current?.name ?? "OpenPhotos") : "Gallery"
             drawText(title, in: CGRect(x: bounds.midX - 180, y: 0, width: 360, height: 51), size: 14, weight: .medium, color: Palette.ink, align: .center)
+            if editing || trimming {
+                Palette.raised.setFill()
+                NSBezierPath(roundedRect: CGRect(x: 14, y: 9, width: 77, height: 34), xRadius: 8, yRadius: 8).fill()
+                drawText("Cancel", in: CGRect(x: 14, y: 9, width: 77, height: 34), size: 13.5, weight: .medium, color: Palette.ink, align: .center)
+                Palette.accent.setFill()
+                NSBezierPath(roundedRect: CGRect(x: bounds.width - 250, y: 9, width: 120, height: 34), xRadius: 8, yRadius: 8).fill()
+                drawText("Save a copy", in: CGRect(x: bounds.width - 250, y: 9, width: 120, height: 34), size: 13.5, weight: .medium, color: Palette.onAccent, align: .center)
+            }
         }
         var x = bounds.width
         for icon in [Icon.close, .maximize, .minimize] {
@@ -440,7 +498,7 @@ final class ViewerView: NSView {
         }
     }
 
-    private func iconButton(_ rect: CGRect, _ icon: Icon, selected: Bool = false) {
+    func iconButton(_ rect: CGRect, _ icon: Icon, selected: Bool = false) {
         let hot = rect.contains(hover ?? CGPoint(x: -1, y: -1))
         if hot || selected {
             (selected ? Palette.selected : Palette.hover).setFill()
@@ -464,7 +522,7 @@ final class ViewerView: NSView {
         drawText(text, in: rect, size: 11, weight: .medium, color: Palette.muted, align: .center)
     }
 
-    private func drawText(_ text: String, in rect: CGRect, size: CGFloat, weight: NSFont.Weight, color: NSColor, align: NSTextAlignment = .left, mono: Bool = false) {
+    func drawText(_ text: String, in rect: CGRect, size: CGFloat, weight: NSFont.Weight, color: NSColor, align: NSTextAlignment = .left, mono: Bool = false) {
         let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
         let style = NSMutableParagraphStyle()
         style.alignment = align
@@ -474,7 +532,7 @@ final class ViewerView: NSView {
         (text as NSString).draw(in: CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h + 2), withAttributes: attrs)
     }
 
-    private func drawCG(_ image: CGImage, in rect: CGRect) {
+    func drawCG(_ image: CGImage, in rect: CGRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
         ctx.translateBy(x: rect.minX, y: rect.maxY)
@@ -498,12 +556,15 @@ final class ViewerView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         dragStart = p
         dragMoved = false
+        if handleEditorClick(p) { return }
+        if editing && !cropping { beginStroke(at: p); return }
         if handleClick(p, count: event.clickCount) { return }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard mode == .view, let start = dragStart else { return }
         let p = convert(event.locationInWindow, from: nil)
+        if editing && !cropping { continueStroke(at: p); return }
+        guard mode == .view, let start = dragStart else { return }
         let dx = p.x - start.x
         let dy = p.y - start.y
         if hypot(dx, dy) > 2 { dragMoved = true }
@@ -514,6 +575,7 @@ final class ViewerView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if activeStroke != nil { endStroke() }
         dragStart = nil
     }
 
@@ -547,8 +609,7 @@ final class ViewerView: NSView {
             if mode != .home && p.x < 90 { onOpenFile?(); return true }
             if mode == .view && p.x > w - 180 && p.x < w - 140 { info.toggle(); needsDisplay = true; return true }
             if mode == .view && p.x > w - 220 && p.x < w - 180, let path = current?.url.path {
-                if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
-                needsDisplay = true
+                rememberFavorite(path)
                 return true
             }
         }
@@ -640,7 +701,13 @@ final class ViewerView: NSView {
         let cmd = event.modifierFlags.contains(.command)
         switch chars {
         case "\u{1b}":
-            if mode != .home { mode = mode == .view ? .grid : .home; needsDisplay = true }
+            if help { help = false; needsDisplay = true }
+            else if editing || trimming { cancelEdit() }
+            else if mode != .home { mode = mode == .view ? .grid : .home; needsDisplay = true }
+        case "c", "C":
+            toggleCompare()
+        case "x", "X":
+            if mode == .view { beginEdit(); cropping = true; needsDisplay = true }
         case "g", "G":
             if !items.isEmpty { mode = mode == .grid ? .view : .grid; needsDisplay = true }
         case "f", "F":
@@ -661,8 +728,7 @@ final class ViewerView: NSView {
             info.toggle(); needsDisplay = true
         case "a", "A":
             if let path = current?.url.path {
-                if favorites.contains(path) { favorites.remove(path) } else { favorites.insert(path) }
-                needsDisplay = true
+                rememberFavorite(path)
             }
         case " ":
             if current?.video == true { togglePlay() }
@@ -672,6 +738,15 @@ final class ViewerView: NSView {
             if cmd, current?.video == true { seek(5) } else { step(1) }
         default:
             if cmd && chars == "o" { event.modifierFlags.contains(.shift) ? onOpenFolder?() : onOpenFile?() }
+            else if cmd && chars == "e" { beginEdit() }
+            else if cmd && chars == "z" {
+                if event.modifierFlags.contains(.shift) {
+                    if let stroke = redoStrokes.popLast() { strokes.append(stroke) }
+                } else if let stroke = strokes.popLast() { redoStrokes.append(stroke) }
+                needsDisplay = true
+            } else if cmd && chars == "v" { pasteFromClipboard() }
+            else if chars == "\u{f704}" { help.toggle(); needsDisplay = true }
+            else if chars == "\u{f708}" { toggleSlideshow() }
             else { super.keyDown(with: event) }
         }
     }

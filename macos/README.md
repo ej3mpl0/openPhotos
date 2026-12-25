@@ -13,4 +13,4 @@ Use `./tools/build-macos.sh x86_64` on an Intel Mac. The shared core tests run a
 cargo test --locked -p openphotos-core
 ```
 
-This build opens a file or folder, browses with the arrow keys, zooms, rotates, shows the filmstrip and gallery, and plays a video. Photo markup, crop, compare, and video trim are not in this build yet.
+This build opens a file or folder, browses with the arrow keys, zooms, rotates, shows the filmstrip and gallery, and plays a video. `⌘E` opens photo markup or video trim, `X` opens crop, and `C` compares two photos. Save a copy writes a new file and leaves the original unchanged.
