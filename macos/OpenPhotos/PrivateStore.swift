@@ -79,6 +79,7 @@ enum PrivateStore {
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail,
         ]
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
@@ -86,15 +87,21 @@ enum PrivateStore {
     }
 
     private static func write(_ data: Data, account: String) -> Bool {
-        delete(account: account)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail,
         ]
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        let update: [String: Any] = [kSecValueData as String: data]
+        let updated = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if updated == errSecSuccess { return true }
+        if updated != errSecItemNotFound { return false }
+        var add = query
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 
     private static func delete(account: String) {

@@ -88,29 +88,57 @@ extension ViewerView {
     }
 
     func drawEditorFooter(_ layout: OpLayout) {
-        let y = CGFloat(layout.footer.y)
+        let footer = CGRect(layout.footer)
+        let split = footer.height > 80
+        let cy = split ? footer.minY + 25 : footer.midY
+        let narrow = footer.width < 680
+        let tab: CGFloat = narrow ? 64 : 80
+        var x: CGFloat = 14
+        for (label, selected) in [("Draw", !cropping), ("Crop", cropping)] {
+            let b = CGRect(x: x, y: cy - 17, width: tab - 3, height: 34)
+            if selected { Palette.selected.setFill(); NSBezierPath(roundedRect: b, xRadius: 7, yRadius: 7).fill() }
+            drawText(label, in: b, size: 13.5, weight: .medium, color: selected ? Palette.accent : Palette.soft, align: .center)
+            x += tab
+        }
+        x += 17
+        let labeled = cropping || split ? footer.width >= 680 : footer.width >= 1100
+        let rotate = CGRect(x: x, y: cy - 17, width: labeled ? 86 : 34, height: 34)
+        Icons.draw(.rotate, at: CGPoint(x: rotate.minX + 17, y: cy), size: 20.5, color: Palette.soft)
+        if labeled { drawText("Rotate", in: CGRect(x: rotate.minX + 33, y: cy - 13, width: 49, height: 26), size: 13, weight: .medium, color: Palette.soft) }
+        x += labeled ? 92 : 40
         if cropping {
+            let unit = min(max((footer.width - x - 112) / 5, 43), 64)
+            var pos = max(x, footer.midX - 2.5 * unit)
             let labels = ["Free", "1:1", "4:3", "3:2", "16:9"]
             for (i, label) in labels.enumerated() {
-                drawText(label, in: CGRect(x: 16 + CGFloat(i) * 52, y: y + 14, width: 48, height: 34), size: 12, weight: .medium, color: cropRatioLabel == label ? Palette.accent : Palette.soft, align: .center)
+                let b = CGRect(x: pos, y: cy - 16, width: unit - 2, height: 32)
+                drawText(label, in: b, size: 13.5, weight: .medium, color: cropRatioLabel == label || (label == "1:1" && cropRatioLabel == "1:1") ? (cropRatioLabel == label ? Palette.accent : Palette.soft) : Palette.soft, align: .center)
+                pos += unit
+                _ = i
             }
-        } else {
-            let tools: [(DrawTool, Icon)] = [(.pen, .edit), (.marker, .edit), (.arrow, .next), (.box, .crop), (.oval, .compare), (.eraser, .delete)]
-            for (i, item) in tools.enumerated() {
-                iconButton(CGRect(x: 16 + CGFloat(i) * 40, y: y + 14, width: 34, height: 34), item.1, selected: tool == item.0)
-            }
-            for (i, entry) in PhotoExport.palette.enumerated() {
-                let rect = CGRect(x: 270 + CGFloat(i) * 22, y: y + 22, width: 16, height: 16)
-                entry.0.setFill()
-                NSBezierPath(ovalIn: rect).fill()
-                if i == swatch {
-                    Palette.accent.setStroke()
-                    NSBezierPath(ovalIn: rect.insetBy(dx: -3, dy: -3)).stroke()
-                }
-            }
+            return
         }
-        iconButton(CGRect(x: bounds.width - 220, y: y + 14, width: 34, height: 34), .crop, selected: cropping)
-        drawText(cropping ? "Crop" : "Draw", in: CGRect(x: bounds.width - 180, y: y + 14, width: 70, height: 34), size: 13, weight: .medium, color: Palette.soft)
+        let tools: [(DrawTool, Icon)] = [(.pen, .edit), (.marker, .edit), (.arrow, .next), (.box, .crop), (.oval, .compare), (.eraser, .delete)]
+        let spacing: CGFloat = split ? 40 : 38
+        let group = CGFloat(tools.count) * spacing
+        let palette: CGFloat = 28 * 8
+        x = split ? footer.maxX - group - 13 : max(x + 19, footer.midX - (group + palette + 151) / 2 + 48)
+        for item in tools {
+            iconButton(CGRect(x: x, y: cy - 17, width: 34, height: 34), item.1, selected: tool == item.0)
+            x += spacing
+        }
+        let swatchY = split ? footer.maxY - 27 : cy
+        if split { x = 17 }
+        for (i, entry) in PhotoExport.palette.enumerated() {
+            let rect = CGRect(x: x, y: swatchY - 15, width: 28, height: 30)
+            entry.0.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 6, dy: 6)).fill()
+            if i == swatch {
+                Palette.accent.setStroke()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 2, dy: 3)).stroke()
+            }
+            x += 28
+        }
     }
 
     var cropRatioLabel: String {
@@ -215,35 +243,51 @@ extension ViewerView {
             return true
         }
         guard editing else { return trimming && handleTrimClick(p) }
-        let footerY = bounds.height - (cropping || bounds.width >= 1020 ? 62 : 103)
-        if p.y >= footerY {
-            if !cropping {
-                let tools: [DrawTool] = [.pen, .marker, .arrow, .box, .oval, .eraser]
-                for (i, item) in tools.enumerated() where CGRect(x: 16 + CGFloat(i) * 40, y: footerY + 14, width: 34, height: 34).contains(p) {
-                    tool = item
-                    cropping = false
-                    needsDisplay = true
-                    return true
-                }
-                for i in 0..<PhotoExport.palette.count where CGRect(x: 266 + CGFloat(i) * 22, y: footerY + 18, width: 24, height: 24).contains(p) {
-                    swatch = i
-                    needsDisplay = true
-                    return true
-                }
-            }
-            if p.x > bounds.width - 230 {
-                cropping.toggle()
+        let footer = CGRect(layoutState().footer)
+        if footer.contains(p) {
+            let split = footer.height > 80
+            let cy = split ? footer.minY + 25 : footer.midY
+            let narrow = footer.width < 680
+            let tab: CGFloat = narrow ? 64 : 80
+            if CGRect(x: 14, y: cy - 17, width: tab - 3, height: 34).contains(p) { cropping = false; needsDisplay = true; return true }
+            if CGRect(x: 14 + tab, y: cy - 17, width: tab - 3, height: 34).contains(p) { cropping = true; needsDisplay = true; return true }
+            var x: CGFloat = 14 + tab * 2 + 17
+            let labeled = cropping || split ? footer.width >= 680 : footer.width >= 1100
+            if CGRect(x: x, y: cy - 17, width: labeled ? 86 : 34, height: 34).contains(p) {
+                view = op_view_rotate(view, 1)
+                noteEdit()
                 needsDisplay = true
                 return true
             }
+            x += labeled ? 92 : 40
             if cropping {
-                let labels: [CGFloat?] = [nil, 1, 4.0 / 3.0, 3.0 / 2.0, 16.0 / 9.0]
-                for (i, ratio) in labels.enumerated() where CGRect(x: 16 + CGFloat(i) * 52, y: footerY + 14, width: 48, height: 34).contains(p) {
-                    cropRatio = ratio
-                    applyCropRatio()
-                    needsDisplay = true
-                    return true
+                let unit = min(max((footer.width - x - 112) / 5, 43), 64)
+                var pos = max(x, footer.midX - 2.5 * unit)
+                let ratios: [CGFloat?] = [nil, 1, 4.0 / 3.0, 3.0 / 2.0, 16.0 / 9.0]
+                for ratio in ratios {
+                    if CGRect(x: pos, y: cy - 16, width: unit - 2, height: 32).contains(p) {
+                        cropRatio = ratio
+                        if ratio != nil { applyCropRatio() } else { cropSession = true; noteEdit() }
+                        needsDisplay = true
+                        return true
+                    }
+                    pos += unit
                 }
+                return true
+            }
+            let tools: [DrawTool] = [.pen, .marker, .arrow, .box, .oval, .eraser]
+            let spacing: CGFloat = split ? 40 : 38
+            let group = CGFloat(tools.count) * spacing
+            x = split ? footer.maxX - group - 13 : max(x + 19, footer.midX - (group + 224 + 151) / 2 + 48)
+            for item in tools {
+                if CGRect(x: x, y: cy - 17, width: 34, height: 34).contains(p) { tool = item; needsDisplay = true; return true }
+                x += spacing
+            }
+            let swatchY = split ? footer.maxY - 27 : cy
+            if split { x = 17 }
+            for i in 0..<PhotoExport.palette.count {
+                if CGRect(x: x, y: swatchY - 15, width: 28, height: 30).contains(p) { swatch = i; needsDisplay = true; return true }
+                x += 28
             }
             return true
         }
@@ -295,7 +339,7 @@ extension ViewerView {
     }
 
     func endStroke() {
-        if let activeStroke { strokes.append(activeStroke); redoStrokes = [] }
+        if let activeStroke { strokes.append(activeStroke); redoStrokes = []; noteEdit() }
         activeStroke = nil
         needsDisplay = true
     }
@@ -303,6 +347,7 @@ extension ViewerView {
     func finishSave() {
         let leave = pendingLeave
         pendingLeave = nil
+        pendingStay = nil
         cancelEdit()
         leave?()
     }
@@ -318,12 +363,15 @@ extension ViewerView {
         let audio = keepAudio
         let trimmingNow = trimming
         let session = editSession
+        savingRevision = editRevision
         let panel = NSSavePanel()
         panel.allowedContentTypes = trimmingNow ? [.mpeg4Movie] : [.jpeg, .png]
         panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (trimmingNow ? "-clip.mp4" : "-copy.jpg")
         panel.begin { [weak self] response in
             guard let self, response == .OK, let dest = panel.url else {
                 self?.pendingLeave = nil
+                self?.pendingStay?()
+                self?.pendingStay = nil
                 return
             }
             guard self.editSession == session else { return }
@@ -338,8 +386,12 @@ extension ViewerView {
                             self.pendingLeave = nil
                         } else {
                             self.toast = error == nil ? "Saved clip" : "Couldn't save the clip"
-                            if error == nil { self.finishSave() }
-                            else { self.pendingLeave = nil }
+                            if error == nil, self.editRevision == self.savingRevision { self.finishSave() }
+                            else {
+                                self.pendingLeave = nil
+                                self.pendingStay?()
+                                self.pendingStay = nil
+                            }
                         }
                         self.needsDisplay = true
                     }
@@ -353,7 +405,13 @@ extension ViewerView {
                             guard self.editSession == session else { return }
                             self.saving = false
                             self.toast = "Saved a copy"
-                            self.finishSave()
+                            if self.editRevision == self.savingRevision {
+                                self.finishSave()
+                            } else {
+                                self.pendingLeave = nil
+                                self.pendingStay?()
+                                self.pendingStay = nil
+                            }
                             self.needsDisplay = true
                         }
                     } catch {
@@ -361,6 +419,8 @@ extension ViewerView {
                             guard self.editSession == session else { return }
                             self.saving = false
                             self.pendingLeave = nil
+                            self.pendingStay?()
+                            self.pendingStay = nil
                             self.toast = error.localizedDescription
                             self.needsDisplay = true
                         }
@@ -524,6 +584,7 @@ extension ViewerView {
             if cropRatio != nil { applyCropRatio() }
         }
         cropSession = true
+        noteEdit()
         needsDisplay = true
     }
 

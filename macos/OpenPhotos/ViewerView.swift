@@ -10,8 +10,14 @@ final class ViewerView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         registerForDraggedTypes([.fileURL])
-        favorites = PrivateStore.loadFavorites()
         observePressure()
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let loaded = PrivateStore.loadFavorites()
+            DispatchQueue.main.async {
+                self?.favorites = loaded
+                self?.needsDisplay = true
+            }
+        }
     }
 
     private func observePressure() {
@@ -94,6 +100,13 @@ final class ViewerView: NSView {
     var pendingLeave: (() -> Void)?
     var pasteURL: URL?
     var allowClose = false
+    var editRevision = 0
+    var savingRevision = 0
+    var pendingStay: (() -> Void)?
+    var galleryScroll: CGFloat = 0
+    var tile: UInt32 = 210
+    var volume: Float = 0.75
+    var popup: String?
     var catalogGeneration = 0
     var loadGeneration = 0
     let rates: [UInt16] = [50, 75, 100, 125, 150, 175, 200]
@@ -132,7 +145,7 @@ final class ViewerView: NSView {
             cropping: cropping ? 1 : 0,
             info: info ? 1 : 0,
             compare: compareItem == nil ? 0 : 1,
-            tile: 210
+            tile: tile
         ))
     }
 
@@ -204,6 +217,10 @@ final class ViewerView: NSView {
         return true
     }
 
+    func noteEdit() {
+        editRevision += 1
+    }
+
     func requestLeave(_ proceed: (() -> Void)?, stay: (() -> Void)? = nil) {
         if exporting || saving {
             toast = "Finish or cancel the export first"
@@ -225,6 +242,7 @@ final class ViewerView: NSView {
         let response = alert.runModal()
         if response == .alertFirstButtonReturn {
             pendingLeave = proceed
+            pendingStay = stay
             saveEdit()
         } else if response == .alertSecondButtonReturn {
             cancelEdit()
@@ -289,7 +307,7 @@ final class ViewerView: NSView {
         self.layer?.addSublayer(layer)
         self.player = player
         self.playerLayer = layer
-        player.volume = 0.75
+        player.volume = volume
         player.defaultRate = speed
         player.play()
         player.rate = speed
@@ -343,8 +361,8 @@ final class ViewerView: NSView {
         if mode == .grid {
             let cols = max(1, Int(layout.cols))
             let rowH = max(CGFloat(layout.row), 1)
-            let firstRow = max(0, Int(floor((0 - CGFloat(layout.grid_area.y)) / rowH)) - 1)
-            let lastRow = Int(ceil((bounds.height - CGFloat(layout.grid_area.y)) / rowH)) + 1
+            let firstRow = max(0, Int(floor(galleryScroll / rowH)) - 1)
+            let lastRow = Int(ceil((galleryScroll + CGFloat(layout.grid_area.h)) / rowH)) + 1
             let start = max(0, firstRow * cols)
             let end = min(items.count, (lastRow + 1) * cols)
             if start < end {
@@ -656,7 +674,7 @@ final class ViewerView: NSView {
             let row = i / cols
             let cell = CGRect(
                 x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell),
-                y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row),
+                y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row) - galleryScroll,
                 width: CGFloat(layout.cell) - 12,
                 height: CGFloat(layout.row) - 12
             )
@@ -852,6 +870,9 @@ final class ViewerView: NSView {
 
     override func scrollWheel(with event: NSEvent) {
         if mode == .grid {
+            let layout = layoutState()
+            let maxScroll = max(0, CGFloat(layout.total) - CGFloat(layout.grid_area.h))
+            galleryScroll = min(max(galleryScroll - event.scrollingDeltaY, 0), maxScroll)
             needsDisplay = true
             requestVisibleThumbs()
             return
@@ -932,7 +953,7 @@ final class ViewerView: NSView {
             for (i, _) in items.enumerated() {
                 let col = i % cols
                 let row = i / cols
-                let cell = CGRect(x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell), y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row), width: CGFloat(layout.cell) - 12, height: CGFloat(layout.row) - 38)
+                let cell = CGRect(x: CGFloat(layout.grid_area.x) + CGFloat(col) * CGFloat(layout.cell), y: CGFloat(layout.grid_area.y) + CGFloat(row) * CGFloat(layout.row) - galleryScroll, width: CGFloat(layout.cell) - 12, height: CGFloat(layout.row) - 12)
                 if cell.contains(p), allowNavigation() { index = i; mode = .view; showCurrent(); return true }
             }
         }
