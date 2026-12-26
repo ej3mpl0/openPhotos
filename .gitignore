@@ -5,5 +5,9 @@
 /dist/
 /.local/
 /store/art/node_modules/
+/macos/Generated/
+/macos/build/
 *.pdb
 *.ilk
+*.xcuserstate
+xcuserdata/

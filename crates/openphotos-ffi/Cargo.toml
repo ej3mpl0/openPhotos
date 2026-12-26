@@ -1,0 +1,13 @@
+[package]
+name = "openphotos-ffi"
+version = "1.1.0"
+edition = "2024"
+description = "C interface from the OpenPhotos core to the macOS app"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+openphotos-core = { path = "../openphotos-core" }
