@@ -302,7 +302,12 @@ impl App {
             return;
         }
         if key == VK_TAB {
-            self.tab(keys.shift);
+            if self.fullscreen_video() && !self.controls && self.popup.is_none() {
+                self.reveal_controls();
+                self.focus = Some(if keys.shift { Fullscreen } else { Play });
+            } else {
+                self.tab(keys.shift);
+            }
             return;
         }
         if key == VK_F1 {
@@ -861,6 +866,10 @@ impl App {
         let pressed = self.pressed.take();
         self.mouse = p;
         self.dirty = true;
+        // A long slider drag can outlast the original hide deadline.
+        if self.fullscreen && self.controls {
+            self.reveal_controls();
+        }
         window::capture(self.hwnd, false);
         if let Some(Drag::Pan {
             moved: false,
@@ -932,6 +941,9 @@ impl App {
                 ) {
                     self.dismiss();
                 }
+                if self.fullscreen_video() && self.popup.is_none() {
+                    self.hide_controls();
+                }
                 self.dirty = true;
             }
             Event::Open(path) => self.open(path),
@@ -944,10 +956,14 @@ impl App {
                 }
                 self.pressed = None;
                 self.drag = None;
-                self.dirty = true;
+                self.activity();
             }
             Event::Leave => {
-                self.mouse = pt(-100., -100.);
+                // Captured drags keep receiving coordinates outside the client.
+                // Don't replace the seek position with the off-screen hover marker.
+                if self.drag.is_none() {
+                    self.mouse = pt(-100., -100.);
+                }
                 if self.controls {
                     self.activity();
                 }

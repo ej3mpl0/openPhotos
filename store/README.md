@@ -31,7 +31,7 @@ The Microsoft Store distribution uses an x64 MSIX package. GitHub releases provi
    .\tools\store.ps1
    ```
 
-   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.1.2.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
+   Windows computes the package family name and checks the optional SID. The script reads the executable version, reserves the fourth component for the Store, gets file associations from [catalog.rs](../src/catalog.rs) and builds `dist\store\OpenPhotos-1.1.3.0-x64.msix` using [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool). It then extracts the package and verifies each file hash. Store certification is a separate step.
 
 4. Upload the `.msix` file under your reserved product. [Microsoft signs MSIX packages during Store distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). This build is unsigned for local sideloading. To try the app directly, use the installer or portable ZIP.
 

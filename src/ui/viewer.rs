@@ -30,6 +30,11 @@ impl Ui<'_> {
             self.strip(l.strip);
         }
         let r = l.footer;
+        if app.fullscreen_video() {
+            self.floating_panel(r, 18., 0xed14191d, 0x38ffffff);
+            self.video_controls(r);
+            return;
+        }
         c.fill(r, if app.fullscreen { 0xf115181b } else { BAR });
         if app.trim.is_some() {
             self.trim_controls(r);
@@ -188,7 +193,7 @@ impl Ui<'_> {
                 INK,
             );
         }
-        if app.slideshow && !pinned && app.controls {
+        if app.slideshow && !pinned && app.controls && !app.fullscreen_video() {
             let r = rect(area.x + 16., area.y + 14., 164., 32.);
             c.block(r, 8., 0xdd181b1f);
             draw(c, Icon::Slide, pt(r.x + 17., r.cy()), 17., ACCENT);

@@ -67,6 +67,8 @@ El zoom no afecta al área exportada. Conserva el original para mantener sus met
 
 Pulsa **F11** o **Intro** para entrar y salir de pantalla completa. Incluso los vídeos de baja resolución se amplían hasta ocupar el máximo espacio sin recortar la imagen. Si el vídeo y la pantalla tienen proporciones distintas, pueden quedar franjas arriba y abajo o a los lados.
 
+Al entrar en pantalla completa solo verás el vídeo. Mueve el ratón para mostrar la barra flotante de reproducción. La barra y el puntero se ocultan tras unos dos segundos de inactividad. Los controles siguen visibles mientras arrastras un deslizador o eliges la velocidad. Pulsa **Tab** para mostrar la barra y seleccionar Reproducir o Pausar, o **Mayús+Tab** para seleccionar Salir de pantalla completa. Pulsa **Esc** para volver a la ventana.
+
 Amplía con la rueda y arrastra para ver un detalle. Pulsa **F** o **0** para volver a ver el vídeo entero, o **1** para verlo a tamaño real. El vídeo se reajusta al entrar y salir de pantalla completa, al cambiar el tamaño de la ventana y al restaurarla tras minimizar. Si solo mueves la ventana, se conserva el zoom.
 
 | Acción | Teclas |

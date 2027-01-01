@@ -128,16 +128,19 @@ impl Ui<'_> {
         r
     }
     pub(super) fn card(&self, r: Rect) {
+        self.floating_panel(r, 12., PANEL, 0x3c4148);
+    }
+    pub(super) fn floating_panel(&self, r: Rect, radius: f32, fill: Color, edge: Color) {
         let c = self.c;
         for i in [8., 5., 2.] {
             c.block(
                 rect(r.x - i, r.y - i + 4., r.w + 2. * i, r.h + 2. * i),
-                12. + i,
+                radius + i,
                 0x15000000,
             );
         }
-        c.block(r, 12., PANEL);
-        c.stroke(r.inset(0.5), 12., 1., 0x3c4148);
+        c.block(r, radius, fill);
+        c.stroke(r.inset(0.5), radius, 1., edge);
     }
     fn heading(&mut self, r: Rect, title: &str) {
         self.c.text(

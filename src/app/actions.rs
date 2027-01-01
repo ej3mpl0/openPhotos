@@ -807,6 +807,7 @@ impl App {
             Speed => {
                 if let Some(v) = &self.video {
                     let current = (v.speed() * 100.).round() as u16;
+                    self.reveal_controls();
                     self.popup(Popup::Speed);
                     self.focus = Some(Rate(current));
                 }

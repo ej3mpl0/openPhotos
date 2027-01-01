@@ -334,6 +334,8 @@ fn video_refits_after_fullscreen_zoom_resize_and_minimize() {
     paint(&mut app, &c);
     assert!(app.fullscreen && app.view.turns == 1);
     fitted(&app, &c);
+    app.event(&c, Event::Move(center));
+    paint(&mut app, &c);
     click(&mut app, &c, Action::Fullscreen);
     key(&mut app, &c, 38);
     app.update(&c, Instant::now() + Duration::from_millis(200));
@@ -344,6 +346,110 @@ fn video_refits_after_fullscreen_zoom_resize_and_minimize() {
     paint(&mut app, &c);
     fitted(&app, &c);
     assert!(!app.video.as_ref().unwrap().playing());
+    drop(app);
+    drop(c);
+    window::close(hwnd);
+}
+
+#[test]
+#[ignore = "Requires tools/test-media.ps1, a Windows desktop and Direct3D"]
+fn fullscreen_video_only_shows_floating_controls_on_input() {
+    let _com = Apartment::init(COINIT_APARTMENTTHREADED).unwrap();
+    let hwnd = message_sink();
+    let mut c = canvas(hwnd);
+    let mut app = viewer(hwnd);
+    app.open(fixture("10_long.mp4"));
+    wait_for(&mut app, &c, App::can_trim);
+    click(&mut app, &c, Action::Play);
+    click(&mut app, &c, Action::Info);
+    let idle = |app: &mut App, c: &Canvas| {
+        app.update(c, Instant::now() + Duration::from_secs(3));
+        paint(app, c);
+    };
+    let clean = |app: &App, c: &Canvas| {
+        let l = app.frame.layout;
+        assert!(app.fullscreen && !app.controls);
+        assert_eq!(l.image, c.area());
+        assert_eq!((l.top.h, l.footer.h, l.strip.h, l.side.w), (0., 0., 0., 0.));
+        assert!(app.frame.hits.is_empty());
+        assert!(!app.show_tip && app.toast.is_none());
+    };
+    click(&mut app, &c, Action::Fullscreen);
+    clean(&app, &c);
+    app.event(&c, Event::Move(app.mouse)); // stationary pointer after changing window style
+    paint(&mut app, &c);
+    clean(&app, &c);
+    for (w, h, dpi) in [(900, 600, 1.), (2560, 1440, 1.), (800, 600, 1.5)] {
+        c.resize(Size::new(w, h), dpi).unwrap();
+        app.resized(&c);
+        let p = c.area().center();
+        app.event(&c, Event::Move(p));
+        paint(&mut app, &c);
+        let l = app.frame.layout;
+        let bar = l.footer;
+        assert!(bar.x > 0. && bar.bottom() < l.screen.h && bar.h > 0.);
+        assert!((bar.cx() - l.screen.cx()).abs() < 1.);
+        assert_eq!(l.image, c.area());
+        assert_eq!((l.top.h, l.strip.h, l.side.w), (0., 0., 0.));
+        for a in [
+            Action::Seek,
+            Action::Mute,
+            Action::Skip(-10),
+            Action::Play,
+            Action::Skip(10),
+            Action::Speed,
+            Action::Fullscreen,
+        ] {
+            assert!(app.frame.target(a).is_some(), "{a:?}");
+        }
+        if bar.w >= 700. {
+            let volume = app.frame.target(Action::Volume).unwrap();
+            let halfway = volume.center();
+            app.event(&c, Event::Down(halfway));
+            app.event(&c, Event::Up(halfway));
+            assert_eq!(app.prefs.audio.volume, 50);
+            assert!(app.frame.target(Action::Loop).is_some());
+        }
+        for (i, hit) in app.frame.hits.iter().enumerate() {
+            let r = hit.rect;
+            assert!(bar.contains(r.center()), "{:?} outside {bar:?}", hit.action);
+            assert!(r.x >= bar.x && r.right() <= bar.right());
+            for other in &app.frame.hits[..i] {
+                let overlap = r.intersect(other.rect);
+                assert!(
+                    overlap.w == 0. || overlap.h == 0.,
+                    "{:?} overlaps {:?}",
+                    hit.action,
+                    other.action
+                );
+            }
+        }
+        idle(&mut app, &c);
+        clean(&app, &c);
+    }
+    key(&mut app, &c, 9); // Tab also reveals the controls for keyboard navigation.
+    idle(&mut app, &c);
+    assert!(app.focus.is_some() && app.controls);
+    click(&mut app, &c, Action::Speed);
+    idle(&mut app, &c);
+    assert!(app.popup == Some(Popup::Speed));
+    let menu = app.frame.popup.unwrap();
+    assert!(menu.right() <= app.frame.layout.footer.right());
+    click(&mut app, &c, Action::Rate(100));
+    let seek = app.frame.target(Action::Seek).unwrap();
+    app.event(&c, Event::Down(seek.center()));
+    app.event(&c, Event::Move(c.area().center()));
+    app.event(&c, Event::Leave);
+    idle(&mut app, &c);
+    assert_eq!(app.mouse, c.area().center());
+    assert_eq!(app.frame.target(Action::Seek), Some(seek));
+    app.event(&c, Event::Up(c.area().center()));
+    idle(&mut app, &c);
+    clean(&app, &c);
+    key(&mut app, &c, 27);
+    paint(&mut app, &c);
+    assert!(!app.fullscreen && app.controls && app.frame.layout.top.h > 0.);
+    assert!(app.frame.layout.side.w > 0.);
     drop(app);
     drop(c);
     window::close(hwnd);

@@ -67,6 +67,8 @@ Zoom has no effect on the exported area. Keep the original for its metadata. Out
 
 Press **F11** or **Enter** to switch between the window and full screen. Even a low-resolution video expands to the largest size that shows the whole frame. If its shape differs from the screen, you may see bars above and below or on the sides.
 
+Full screen opens with just the video. Move the pointer to bring up the floating playback controls. The bar and pointer hide again after about two seconds of inactivity. You can take your time dragging a slider or choosing a playback speed. Press **Tab** to show the bar and focus Play or Pause, or **Shift+Tab** to start at Exit full screen. Press **Esc** to return to the window.
+
 Zoom in with the wheel and drag to inspect a detail. Press **F** or **0** to fit the video again, or **1** to see it at actual size. The whole frame comes back when you switch in or out of full screen, resize the window or restore it after minimizing. Moving the window without resizing it keeps your zoom.
 
 | Action | Shortcut |

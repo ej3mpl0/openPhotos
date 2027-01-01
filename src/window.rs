@@ -72,7 +72,7 @@ struct Chrome {
 thread_local! {
     static EVENTS: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
     static CHROME: RefCell<Chrome> = RefCell::default();
-    static CURSOR: Cell<PCWSTR> = const { Cell::new(IDC_ARROW) };
+    static CURSOR: Cell<Option<PCWSTR>> = const { Cell::new(Some(IDC_ARROW)) };
     static ON_RESIZE_BORDER: Cell<bool> = const { Cell::new(false) };
     static RELEASING_CAPTURE: Cell<bool> = const { Cell::new(false) };
     static TRACKING: Cell<bool> = const { Cell::new(false) };
@@ -430,16 +430,30 @@ pub fn capture(hwnd: HWND, on: bool) {
     }
 }
 pub fn cursor(id: PCWSTR) {
-    CURSOR.set(id);
+    CURSOR.set(Some(id));
     // A client move can be consumed after WM_SETCURSOR has already switched
     // to the native sizing cursor. Don't let that queued move reset it.
     if !ON_RESIZE_BORDER.get() {
-        set_cursor(id);
+        set_cursor(Some(id));
     }
 }
-fn set_cursor(id: PCWSTR) {
+pub fn hide_cursor(hwnd: HWND, hidden: bool) {
+    if CURSOR.get().is_none() == hidden {
+        return;
+    }
+    let id = (!hidden).then_some(IDC_ARROW);
+    CURSOR.set(id);
+    // Keep the change local to this window, even on a second monitor or after Alt+Tab.
+    let mut p = POINT::default();
     unsafe {
-        SetCursor(LoadCursorW(None, id).ok());
+        if GetCursorPos(&mut p).is_ok() && WindowFromPoint(p) == hwnd && !ON_RESIZE_BORDER.get() {
+            set_cursor(id);
+        }
+    }
+}
+fn set_cursor(id: Option<PCWSTR>) {
+    unsafe {
+        SetCursor(id.and_then(|id| LoadCursorW(None, id).ok()));
     }
 }
 pub fn chrome(height: f32, buttons: Vec<Rect>, maximize: Rect) {
@@ -460,6 +474,17 @@ pub fn message(text: &str) {
     }
 }
 
+pub fn pointer(hwnd: HWND) -> Option<Point> {
+    let mut p = POINT::default();
+    unsafe {
+        GetCursorPos(&mut p).ok()?;
+        if !ScreenToClient(hwnd, &mut p).as_bool() {
+            return None;
+        }
+    }
+    let scale = dpi(hwnd);
+    Some(pt(p.x as f32 / scale, p.y as f32 / scale))
+}
 fn point(hwnd: HWND, p: LPARAM, screen: bool) -> Point {
     let mut xy = POINT {
         x: p.0 as i16 as i32,
@@ -512,7 +537,7 @@ fn select_cursor(hit: u32) -> bool {
         emit(Event::Leave);
     }
     if let Some(id) = edge {
-        set_cursor(id);
+        set_cursor(Some(id));
     } else if hit == HTCLIENT {
         set_cursor(CURSOR.get());
     } else {

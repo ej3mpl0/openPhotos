@@ -47,10 +47,10 @@ impl Ui<'_> {
         let app = self.app;
         let Some(v) = &app.video else { return };
         let c = self.c;
-        let (cy, cx) = (r.y + 45., r.cx());
+        let (cy, cx) = (r.cy() + 8., r.cx());
         let duration = v.duration();
         let pos = v.position();
-        let seek = rect(22., r.y + 2., r.w - 44., 20.);
+        let seek = rect(r.x + 22., cy - 43., r.w - 44., 20.);
         self.slider(
             seek,
             if duration > 0. {
@@ -65,8 +65,8 @@ impl Ui<'_> {
 
         // Files live together at the far left or in the filmstrip. Only
         // controls that change playback time flank the central play button.
-        let mut left = 13.;
-        if r.w >= 735. {
+        let mut left = r.x + 13.;
+        if r.w >= 735. && !app.fullscreen {
             left = self.nav(rect(0., cy - 20., r.w, 40.)) + 6.;
             self.divider(left, cy, 19.);
             left += 11.;
@@ -147,9 +147,16 @@ impl Ui<'_> {
             } else {
                 Icon::Full
             },
-            "Full screen   F11",
+            if app.fullscreen {
+                "Exit full screen   Esc"
+            } else {
+                "Full screen   F11"
+            },
             false,
         );
+        if r.w < 440. {
+            return;
+        }
         let speed = rect(full - 87., cy - 16., 74., 32.);
         let hover = self.hit(
             speed,
@@ -179,14 +186,16 @@ impl Ui<'_> {
             ink,
         );
         draw(c, Icon::Down, pt(speed.right() - 14., cy), 13., ink);
-        self.btn(
-            speed.x - 47.,
-            cy,
-            Action::Loop,
-            Icon::Loop,
-            "Loop video   L",
-            app.prefs.looping,
-        );
+        if r.w >= 532. {
+            self.btn(
+                speed.x - 47.,
+                cy,
+                Action::Loop,
+                Icon::Loop,
+                "Loop video   L",
+                app.prefs.looping,
+            );
+        }
     }
 
     fn seek_tip(&self, track: Rect, duration: f64, y: f32) {
@@ -199,7 +208,10 @@ impl Ui<'_> {
                 let t = trim.range.value(edge);
                 (track.x + track.w * (t / duration) as f32, t)
             }
-            (Some(Action::Seek), _) => (app.mouse.x, track.fraction(app.mouse.x) as f64 * duration),
+            (Some(Action::Seek), _) => (
+                app.mouse.x.clamp(track.x, track.right()),
+                track.fraction(app.mouse.x) as f64 * duration,
+            ),
             (None, _)
                 if self
                     .frame
@@ -228,15 +240,10 @@ impl Ui<'_> {
             return;
         };
         let c = self.c;
-        let screen = self.layout().screen;
+        let bar = self.layout().footer;
         let row = 33.;
         let h = row * RATES.len() as f32 + 51.;
-        let menu = rect(
-            screen.w - 254.,
-            (self.layout().footer.y - h - 4.).max(8.),
-            196.,
-            h,
-        );
+        let menu = rect(bar.right() - 254., (bar.y - h - 4.).max(8.), 196., h);
         self.modal(menu);
         self.card(menu);
         c.text(

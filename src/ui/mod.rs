@@ -200,8 +200,9 @@ impl Layout {
         let (w, h) = (screen.w, screen.h);
         let immersive = app.fullscreen && app.mode == Mode::View;
         let editing = app.in_editor();
+        let floating = app.fullscreen_video();
         let show = editing || !immersive || app.controls;
-        let top_h = if show { TOP } else { 0. };
+        let top_h = if show && !floating { TOP } else { 0. };
         let view = app.mode == Mode::View;
         let video = app.catalog.current().is_some_and(|item| item.video) && app.error.is_none();
         let strip_h = if view
@@ -216,8 +217,10 @@ impl Layout {
         } else {
             0.
         };
-        let bar_h = if !view || !show {
+        let bar_h = if !view || !show || (floating && app.video.is_none()) {
             0.
+        } else if floating {
+            88.
         } else if app.trim.is_some() {
             118.
         } else if app.photo.is_some() {
@@ -237,7 +240,13 @@ impl Layout {
             0.
         };
         let top = rect(0., 0., w, top_h);
-        let footer = rect(0., h - bar_h, w, bar_h);
+        let footer = if floating && bar_h > 0. {
+            let width = (w - 32.).min(940.);
+            let bottom = (h * 0.04).round().clamp(16., 40.);
+            rect(((w - width) / 2.).round(), h - bar_h - bottom, width, bar_h)
+        } else {
+            rect(0., h - bar_h, w, bar_h)
+        };
         let strip = rect(0., footer.y - strip_h, w, strip_h);
         let stage = if immersive && !editing {
             rect(0., 0., w - panel_w, h)

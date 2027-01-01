@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.2/OpenPhotos-Setup-1.1.2-x64.exe"><strong>Download for Windows x64</strong></a>
-  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.2/OpenPhotos-1.1.2-windows-x64.zip">Portable ZIP</a>
+  <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.3/OpenPhotos-Setup-1.1.3-x64.exe"><strong>Download for Windows x64</strong></a>
+  · <a href="https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.3/OpenPhotos-1.1.3-windows-x64.zip">Portable ZIP</a>
   · <a href="docs/GUIDE.md">Keyboard shortcuts</a>
   · <a href="docs/benchmarks/README.md">Benchmarks</a>
   · <a href="#platforms">macOS development</a>
@@ -20,13 +20,13 @@
 
 ![OpenPhotos displaying Lake Braies with a filmstrip of the current folder](docs/images/01-viewer.jpg)
 
-**[New in 1.1.2](docs/releases/1.1.2.md)** · Even small videos expand to fit the screen. Zoom in on a detail, then return to the window to see the whole frame again.
+**[New in 1.1.3](docs/releases/1.1.3.md)** · Press **F11** to see just the video. Move your mouse to bring up the floating playback controls.
 
 ## Platforms
 
 | Platform | Status | Where to start |
 | --- | --- | --- |
-| Windows x64 | Stable · 1.1.2 | [Release and downloads](https://github.com/ej3mpl0/openPhotos/releases/tag/v1.1.2) · [Build on Windows](#build-and-contribute) |
+| Windows x64 | Stable · 1.1.3 | [Release and downloads](https://github.com/ej3mpl0/openPhotos/releases/tag/v1.1.3) · [Build on Windows](#build-and-contribute) |
 | macOS · Apple Silicon | In development · arm64 | [Mac port](https://github.com/ej3mpl0/openPhotos/pull/1) · `./tools/build-macos.sh arm64` |
 | macOS · Intel | In development · x86_64 | [Mac port](https://github.com/ej3mpl0/openPhotos/pull/1) · `./tools/build-macos.sh x86_64` |
 
@@ -47,7 +47,7 @@ Open a file from Explorer or drag a folder onto the window. Press **←** and **
 | [![Highlighting a detail with a yellow arrow and ellipse](docs/images/11-draw.jpg)](docs/images/11-draw.jpg) | [![Choosing the start and end of a clip on the thumbnail timeline](docs/images/10-trim.jpg)](docs/images/10-trim.jpg) |
 | **Edit photo · Ctrl+E** Draw, highlight, add arrows or shapes, and undo strokes. Choose **Copy to clipboard** or **Save a copy** to keep your edits. | **Trim video · Ctrl+E** Drag the handles or press **I** and **O**. Preview the selection with **Space**, then save a new MP4 with or without sound. |
 | [![Choosing a playback speed from the menu](docs/images/09-speed.jpg)](docs/images/09-speed.jpg) | [![Home screen with options to open a file or folder](docs/images/06-home.jpg)](docs/images/06-home.jpg) |
-| **Playback speed · V** Choose a speed from 0.5× to 2× or press **Shift+V** for 1×. Click the video to pause or resume. Use **F11** for full screen. | **Home** Open a file with **Ctrl+O**, choose a folder with **Ctrl+Shift+O** or paste a screenshot with **Ctrl+V**. |
+| **Playback speed · V** Choose a speed from 0.5× to 2× or press **Shift+V** for 1×. Click the video to pause or resume. Press **F11** for full screen and move the pointer to show the controls. | **Home** Open a file with **Ctrl+O**, choose a folder with **Ctrl+Shift+O** or paste a screenshot with **Ctrl+V**. |
 
 Inspect camera metadata, play animated GIFs and WebPs, rotate photos, start a slideshow with **F5**, or restore the last file you sent to the Recycle Bin with **Ctrl+Z**. Press **F1** for help.
 
@@ -76,10 +76,10 @@ The first image can be a preview. Results depend on the machine, file and cache 
 
 OpenPhotos runs on x64 PCs with Windows 10 version 2004 or later. The viewer, keyboard help, setup wizard and bundled [user guide](docs/GUIDE.md) are in English. On Windows 11 the viewer uses [native rounded corners](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) in a restored window.
 
-- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.2/OpenPhotos-Setup-1.1.2-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
-- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.2/OpenPhotos-1.1.2-windows-x64.zip)** includes the executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
+- **[Per-user installer](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.3/OpenPhotos-Setup-1.1.3-x64.exe)** installs in your Windows profile. The desktop shortcut and file type registration are optional.
+- **[Portable ZIP](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.3/OpenPhotos-1.1.3-windows-x64.zip)** includes the executable, a guide, credits and license notices. Extract it and run `OpenPhotos.exe`.
 
-The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.2/SHA256SUMS.txt) or build from source.
+The GitHub binaries are unsigned. Windows may show an unknown publisher warning. Compare `Get-FileHash .\OpenPhotos.exe -Algorithm SHA256` with the [published checksums](https://github.com/ej3mpl0/openPhotos/releases/download/v1.1.3/SHA256SUMS.txt) or build from source.
 
 To choose which files OpenPhotos should open, go to **Settings → Default apps**. Windows keeps your current defaults until you change them.
 

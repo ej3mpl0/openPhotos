@@ -95,6 +95,7 @@ pub struct App {
     pub compare: Option<Item>,
     pub photo: Option<Box<PhotoEditor>>,
     pub info: bool,
+    window_info: Option<bool>,
     pub info_scroll: f32,
     pub metadata: Properties,
     pub scroll: f32,
@@ -171,6 +172,7 @@ impl App {
             photo: None,
             zoom_motion: None,
             info: false,
+            window_info: None,
             info_scroll: 0.,
             metadata: Vec::new(),
             scroll: 0.,
@@ -257,6 +259,13 @@ impl App {
     pub fn in_editor(&self) -> bool {
         self.photo.is_some() || self.trim.is_some()
     }
+    pub fn fullscreen_video(&self) -> bool {
+        self.fullscreen
+            && self.mode == Mode::View
+            && !self.in_editor()
+            && self.error.is_none()
+            && self.catalog.current().is_some_and(|item| item.video)
+    }
     pub fn saving(&self) -> bool {
         matches!(
             self.popup,
@@ -339,9 +348,35 @@ impl App {
             .then(|| after(570));
         self.show_tip = false;
     }
-    fn activity(&mut self) {
-        self.reveal_controls();
+    fn hide_controls(&mut self) {
+        self.controls = false;
+        self.hide_at = None;
+        self.show_tip = false;
+        self.tip_at = None;
         self.dirty = true;
+    }
+    fn activity(&mut self) {
+        // Keyboard shortcuts and playback events shouldn't wake a hidden video overlay.
+        if self.controls || !self.fullscreen_video() {
+            self.reveal_controls();
+        }
+        self.dirty = true;
+    }
+    fn reset_controls(&mut self) {
+        if self.fullscreen_video() {
+            self.focus = None;
+            self.window_info
+                .get_or_insert(std::mem::take(&mut self.info));
+            self.toast = None;
+            self.hide_controls();
+        } else {
+            if let Some(info) = self.window_info.take() {
+                self.focus = None;
+                self.info = info;
+                self.metadata();
+            }
+            self.activity();
+        }
     }
     pub fn shutdown(&mut self) {
         self.video = None;
@@ -591,8 +626,7 @@ impl App {
             self.loading_hint = true;
         }
         self.slide_timer();
-        self.dirty = true;
-        self.activity();
+        self.reset_controls();
     }
     pub fn needs_player(&self) -> bool {
         self.mode == Mode::View
@@ -627,7 +661,7 @@ impl App {
         self.video = None;
         self.error = Some("The file may be damaged or Windows may need a codec.".into());
         self.slide_timer();
-        self.dirty = true;
+        self.reset_controls();
     }
     fn slide_timer(&mut self) {
         self.slide_at =
@@ -654,7 +688,13 @@ impl App {
         self.viewport_changed();
         self.fullscreen = value;
         window::fullscreen(self.hwnd, value, &mut self.placement);
-        self.activity();
+        // Changing the client origin sends WM_MOUSEMOVE even for a stationary mouse.
+        if self.fullscreen_video()
+            && let Some(p) = window::pointer(self.hwnd)
+        {
+            self.mouse = p;
+        }
+        self.reset_controls();
     }
     fn grid(&mut self, c: &Canvas) {
         if self.catalog.dir.as_os_str().is_empty() && !self.catalog.collection {
@@ -788,6 +828,10 @@ impl App {
         }
         if minimized {
             self.viewport_changed();
+            if self.fullscreen_video() && self.popup.is_none() {
+                self.focus = None;
+                self.hide_controls();
+            }
             self.depot.suspend();
             self.upgrade_at = None;
             c.trim();
@@ -864,6 +908,10 @@ impl App {
         c.begin(ui::BG);
         self.frame = ui::paint(c, self);
         c.finish()?;
+        window::hide_cursor(
+            self.hwnd,
+            self.fullscreen_video() && !self.controls && !self.info && self.popup.is_none(),
+        );
         if std::mem::take(&mut self.trim_pending) {
             c.trim();
         }
@@ -977,12 +1025,12 @@ impl App {
             if self.popup.is_none()
                 && self.pressed.is_none()
                 && self.focus.is_none()
+                && self.drag.is_none()
                 && !l.top.contains(self.mouse)
-                && !l.footer.contains(self.mouse)
+                && (self.fullscreen_video() || !l.footer.contains(self.mouse))
                 && !l.side.contains(self.mouse)
             {
-                self.controls = false;
-                self.dirty = true;
+                self.hide_controls();
             }
         }
         if due(self.tip_at) {
