@@ -4,6 +4,7 @@ use crate::{
         depot::Image,
         export::same_path,
         trim::{self, Clip, Edge, Range},
+        video::Audio,
     },
     shell::Pick,
 };
@@ -46,6 +47,61 @@ impl Trimmer {
 }
 
 impl App {
+    pub(super) fn pause_when_hidden(&self) -> bool {
+        // A trim preview must stop at its selection boundary.
+        self.prefs.pause_on_minimize || self.trim.is_some()
+    }
+
+    pub(super) fn playback_audio(&self) -> Audio {
+        // Don't change the user's mute/volume preferences for a temporary
+        // pause. A stream can start making sound before its first frame.
+        let mut audio = self.prefs.audio;
+        audio.muted |= self.pause_on_ready
+            || (self.minimized && self.pause_when_hidden())
+            || self.trim.as_ref().is_some_and(|t| !t.audio);
+        audio
+    }
+
+    pub(super) fn sync_audio(&self) {
+        if let Some(v) = &self.video {
+            v.audio(self.playback_audio());
+        }
+    }
+
+    // Shared by the main loop and the native move/size loop. Defer file
+    // navigation (including slideshow transitions) to the main loop.
+    pub fn advance_video(&mut self, c: &Canvas, now: Instant) {
+        let pause = self.minimized && self.pause_when_hidden();
+        if let Some(v) = &mut self.video {
+            match v.update(c, now) {
+                Ok(changed) => self.dirty |= changed,
+                Err(e) => {
+                    trace(format_args!("video decode error {:?}", e.code()));
+                    self.video_error();
+                    return;
+                }
+            }
+            if (self.pause_on_ready || pause)
+                && v.frame().is_some()
+                && v.playing()
+                && v.toggle().is_ok()
+            {
+                if std::mem::take(&mut self.pause_on_ready) {
+                    trace("paused at first frame");
+                    if let Some(at) = self.trim.as_mut().and_then(|t| t.restore_position.take()) {
+                        let _ = v.seek(at);
+                    }
+                    self.sync_audio();
+                } else {
+                    trace("video paused on minimize");
+                    self.resume_video = true;
+                }
+                self.dirty = true;
+            }
+        }
+        self.update_trim(c);
+    }
+
     pub fn can_trim(&self) -> bool {
         self.mode == Mode::View
             && !self.in_editor()
@@ -85,13 +141,13 @@ impl App {
             self.view = trim.original_view;
             if let Some(v) = &mut self.video {
                 v.set_loop(self.prefs.looping);
-                v.audio(self.prefs.audio);
                 let _ = v.set_speed(trim.original_speed);
                 let _ = v.seek(trim.original_position);
                 if trim.resume != v.playing() {
                     let _ = v.toggle();
                 }
             }
+            self.sync_audio();
         }
         self.focus = None;
         self.activity();
@@ -193,17 +249,15 @@ impl App {
             Action::ResetTrim => {
                 trim.range = Range::new(v.duration());
                 trim.audio = trim.has_audio;
-                v.audio(self.prefs.audio);
                 if v.playing() {
                     let _ = v.toggle();
                 }
                 let _ = v.seek(0.);
+                self.sync_audio();
             }
             Action::KeepAudio if trim.has_audio => {
                 trim.audio = !trim.audio;
-                let mut audio = self.prefs.audio;
-                audio.muted |= !trim.audio;
-                v.audio(audio);
+                self.sync_audio();
             }
             _ => {}
         }
@@ -255,7 +309,7 @@ impl App {
         let progress = Progress::new(self.wake);
         self.progress = Some(progress.clone());
         self.last_progress = 0;
-        self.popup(Popup::Saving);
+        self.popup(Popup::SavingClip);
         self.start_export(move || clip.run(progress));
     }
 }

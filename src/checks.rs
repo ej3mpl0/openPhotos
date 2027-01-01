@@ -344,6 +344,45 @@ fn export_crop_rotation_and_clipboard_preserve_pixels() {
 }
 
 #[test]
+fn saving_a_photo_copy_rejects_aliases_and_preserves_existing_files_on_failure() {
+    let _com = Apartment::init(COINIT_MULTITHREADED).unwrap();
+    let dir = Scratch::new();
+    let file = dir.path("original.jpg");
+    let original = include_bytes!("../assets/braies.jpg");
+    fs::write(&file, original).unwrap();
+    let link = dir.path("another name.jpg");
+    fs::hard_link(&file, &link).unwrap();
+    let save = |path| {
+        Edit {
+            source: Source::File(Item::file(file.clone())),
+            target: Target::Copy(path),
+            turns: 1,
+            crop: None,
+            drawing: Default::default(),
+        }
+        .run()
+    };
+    for path in [file.clone(), dir.path("ORIGINAL.JPG"), link.clone()] {
+        assert!(save(path).is_err());
+        assert_eq!(fs::read(&file).unwrap(), original);
+        assert_eq!(fs::read(&link).unwrap(), original);
+    }
+    let other = dir.path("locked.png");
+    fs::write(&other, b"existing").unwrap();
+    use std::os::windows::fs::OpenOptionsExt;
+    let locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&other)
+        .unwrap();
+    assert!(save(other.clone()).is_err());
+    drop(locked);
+    assert_eq!(fs::read(&other).unwrap(), b"existing");
+    assert_eq!(fs::read(&file).unwrap(), original);
+    assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3);
+}
+
+#[test]
 fn drawn_pixels_match_rotation_crop_and_transparency() {
     use crate::{
         geometry::pt,

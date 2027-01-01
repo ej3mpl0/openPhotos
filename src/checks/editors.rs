@@ -66,6 +66,35 @@ fn shortcut(app: &mut App, c: &Canvas, k: u8, shift: bool) {
     paint(app, c);
 }
 
+// Exercise the actual export worker and both clipboard formats without
+// replacing another application's data on the user's Windows clipboard.
+fn receive_copy(app: &mut App, busy: bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut received = false;
+    while !received {
+        assert!(Instant::now() < deadline, "No clipboard image");
+        app.finish_edit(|_, png, dib| {
+            received = true;
+            let image = image::memory(png).unwrap();
+            assert_eq!(image.size, Size::new(600, 800));
+            assert_eq!(pixel(&image, 300, 400), [0x5d, 0x5d, 0xff, 0xff]);
+            assert_eq!(pixel(&image, 100, 400), [255; 4]);
+            assert_eq!(dib[4..8], 600i32.to_le_bytes());
+            assert_eq!(dib[8..12], (-800i32).to_le_bytes());
+            let Content::Pixels(pixels) = image.content else {
+                panic!()
+            };
+            assert!(dib[40..] == pixels, "PNG and DIB pixels differ");
+            if busy {
+                Err(windows::Win32::Foundation::E_ACCESSDENIED.into())
+            } else {
+                Ok(())
+            }
+        });
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 #[ignore = "Requires Direct3D and a desktop session"]
 fn photo_editor_recovers_and_saves_at_original_resolution() {
@@ -110,10 +139,55 @@ fn photo_editor_recovers_and_saves_at_original_resolution() {
         Size::new(600, 800)
     );
     assert!(editor.can_undo());
+    click(&mut app, &c, Action::Copy);
+    assert!(!app.saving());
+    receive_copy(&mut app, false);
+    assert!(app.photo.as_ref().unwrap().can_undo());
+    app.event(&c, Event::Close);
+    shortcut(&mut app, &c, b'C', false);
+    assert!(app.saving());
+    receive_copy(&mut app, true);
+    assert!(!app.exiting && !app.saving());
+    assert!(app.photo.as_ref().unwrap().can_undo());
+    paint(&mut app, &c);
+    // Both ways out offer saving and copying. Cancelling or failing must
+    // preserve the same edit, including its undo history.
+    click(&mut app, &c, Action::CancelEdit);
+    assert!(app.leaving_photo());
+    for action in [
+        Action::Export,
+        Action::Copy,
+        Action::Confirm,
+        Action::Dismiss,
+    ] {
+        let b = app.frame.target(action).unwrap();
+        assert_eq!(app.frame.at(b.center()).unwrap().action, action);
+    }
+    key(&mut app, &c, 27);
+    assert!(app.popup.is_none() && app.photo.as_ref().unwrap().can_undo());
+    app.event(&c, Event::Close);
+    assert!(app.leaving_photo() && !app.exiting);
     app.export_image(&c, Target::Copy(source.clone()));
-    assert!(app.popup.is_none());
+    assert!(app.popup.is_none() && !app.exiting);
+    app.event(&c, Event::Close);
+    app.export_image(&c, Target::Copy(dir.path("missing/subfolder.png")));
+    assert!(matches!(
+        app.popup,
+        Some(Popup::SavingPhoto { close: true, .. })
+    ));
+    wait_for(&mut app, &c, |a| !a.saving());
+    assert!(!app.exiting && app.photo.as_ref().unwrap().can_undo());
+    assert_eq!(fs::read(&source).unwrap(), original);
+    assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
+    click(&mut app, &c, Action::CancelEdit);
     app.export_image(&c, Target::Copy(output.clone()));
-    assert!(matches!(app.popup, Some(Popup::Saving)));
+    assert!(matches!(
+        app.popup,
+        Some(Popup::SavingPhoto {
+            close: false,
+            clipboard: false
+        })
+    ));
     wait_for(&mut app, &c, |a| {
         !a.in_editor() && a.current_size().is_some()
     });
@@ -123,6 +197,132 @@ fn photo_editor_recovers_and_saves_at_original_resolution() {
     assert_eq!(pic.size, Size::new(600, 800));
     assert_eq!(pixel(&pic, 300, 400), [0x5d, 0x5d, 0xff, 0xff]);
     assert_eq!(pixel(&pic, 100, 400), [255; 4]);
+    shortcut(&mut app, &c, b'E', false);
+    mark(&mut app, &c, &[(0.65, 0.6), (0.8, 0.7)]);
+    click(&mut app, &c, Action::CancelEdit);
+    click(&mut app, &c, Action::Copy);
+    assert!(app.in_editor() && app.saving());
+    receive_copy(&mut app, false);
+    assert!(!app.in_editor() && !app.exiting);
+    assert_eq!(app.catalog.current().unwrap().path, output);
+    // Closing a window may finish only once the copy is safely on disk.
+    shortcut(&mut app, &c, b'E', false);
+    click(&mut app, &c, Action::Turn);
+    app.event(&c, Event::Close);
+    let last = dir.path("last.png");
+    app.export_image(&c, Target::Copy(last.clone()));
+    assert!(!app.exiting && app.saving());
+    wait_for(&mut app, &c, |a| a.exiting);
+    assert_eq!(read(&last).size, Size::new(800, 600));
+    assert_eq!(fs::read(&source).unwrap(), original);
+    drop(app);
+    drop(c);
+    window::close(hwnd);
+}
+
+#[test]
+#[ignore = "Requires tools/test-media.ps1, a Windows desktop and Direct3D"]
+fn video_keeps_up_inside_the_move_loop_without_outer_ticks() {
+    use crate::{Acceleration, Host, LIVE};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SendMessageW, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+    };
+    let _com = Apartment::init(COINIT_APARTMENTTHREADED).unwrap();
+    let hwnd = window::create().unwrap();
+    let c = canvas(hwnd);
+    let mut app = viewer(hwnd);
+    app.open(fixture("02_video.mp4"));
+    wait_for(&mut app, &c, |a| {
+        a.can_trim() && a.video.as_ref().unwrap().playing()
+    });
+    LIVE.set(Some(Host {
+        app,
+        canvas: Some(c),
+        acceleration: Acceleration::Ready,
+    }));
+    // Only the window procedure runs here. Holding the title bar still
+    // generates no WM_SIZE events and the main application tick is blocked.
+    unsafe {
+        SendMessageW(hwnd, WM_ENTERSIZEMOVE, None, None);
+    }
+    let mut previous = None;
+    for _ in 0..3 {
+        let until = Instant::now() + Duration::from_millis(230);
+        while Instant::now() < until {
+            window::messages();
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        let frame = LIVE.with_borrow(|live| {
+            let host = live.as_ref().unwrap();
+            let v = host.app.video.as_ref().unwrap();
+            assert!(v.playing());
+            host.canvas
+                .as_ref()
+                .unwrap()
+                .read(v.frame().unwrap())
+                .unwrap()
+                .1
+        });
+        assert!(
+            previous.as_ref() != Some(&frame),
+            "image froze during a drag"
+        );
+        previous = Some(frame);
+    }
+    unsafe {
+        SendMessageW(hwnd, WM_EXITSIZEMOVE, None, None);
+    }
+    drop(LIVE.take());
+    window::close(hwnd);
+}
+
+#[test]
+#[ignore = "Requires tools/test-media.ps1, a Windows desktop and Direct3D"]
+fn minimize_respects_manual_pause_background_playback_and_trim() {
+    let _com = Apartment::init(COINIT_APARTMENTTHREADED).unwrap();
+    let hwnd = message_sink();
+    let c = canvas(hwnd);
+    let mut app = viewer(hwnd);
+    paint(&mut app, &c);
+    click(&mut app, &c, Action::Settings);
+    assert!(app.prefs.pause_on_minimize);
+    click(&mut app, &c, Action::PauseOnMinimize);
+    assert!(!app.prefs.pause_on_minimize);
+    click(&mut app, &c, Action::Dismiss);
+    app.open(fixture("02_video.mp4"));
+    wait_for(&mut app, &c, |a| {
+        a.can_trim() && a.video.as_ref().unwrap().playing()
+    });
+    let player = |a: &App| a.video.as_ref().unwrap().playing();
+    let time = |a: &App| a.video.as_ref().unwrap().position();
+    let at = time(&app);
+    app.minimized(&c, true);
+    wait_for(&mut app, &c, |a| time(a) > at + 0.3);
+    app.minimized(&c, false);
+    assert!(player(&app));
+    app.prefs.pause_on_minimize = true;
+    app.minimized(&c, true);
+    wait_for(&mut app, &c, |a| !player(a));
+    app.video.as_ref().unwrap().set_speed(1.5).unwrap();
+    app.minimized(&c, false);
+    wait_for(&mut app, &c, player);
+    assert_eq!(app.video.as_ref().unwrap().speed(), 1.5);
+    click(&mut app, &c, Action::Play);
+    app.minimized(&c, true);
+    app.update(&c, Instant::now());
+    app.minimized(&c, false);
+    assert!(!player(&app));
+    app.prefs.pause_on_minimize = false;
+    paint(&mut app, &c);
+    click(&mut app, &c, Action::Trim);
+    click(&mut app, &c, Action::KeepAudio);
+    click(&mut app, &c, Action::Play);
+    wait_for(&mut app, &c, player);
+    app.minimized(&c, true);
+    wait_for(&mut app, &c, |a| !player(a));
+    app.minimized(&c, false);
+    wait_for(&mut app, &c, player);
+    assert!(!app.trim.as_ref().unwrap().audio && app.prefs.audio.muted);
     drop(app);
     drop(c);
     window::close(hwnd);
@@ -201,7 +401,7 @@ fn video_editor_previews_recovers_and_opens_paused_copy() {
     app.export_clip(source.clone());
     assert!(app.popup.is_none());
     app.export_clip(output.clone());
-    assert!(matches!(app.popup, Some(Popup::Saving)));
+    assert!(matches!(app.popup, Some(Popup::SavingClip)));
     wait_for(&mut app, &c, |a| {
         a.can_trim() && a.video.as_ref().is_some_and(|v| !v.playing())
     });

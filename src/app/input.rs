@@ -266,7 +266,7 @@ impl App {
         self.dirty = true;
     }
     fn escape(&mut self, c: &Canvas) {
-        if self.popup == Some(Popup::Saving) {
+        if self.saving() {
             self.action(c, Action::StopExport);
         } else if self.popup.is_some() {
             self.dismiss();
@@ -328,6 +328,16 @@ impl App {
         }
         if let Some(popup) = self.popup {
             match popup {
+                Popup::Confirm(_) if self.leaving_photo() => {
+                    if !keys.repeat {
+                        match key {
+                            VK_C if keys.ctrl => self.action(c, Copy),
+                            VK_S if keys.ctrl => self.action(c, Export),
+                            VK_RETURN => self.action(c, Export),
+                            _ => {}
+                        }
+                    }
+                }
                 Popup::Rename | Popup::Confirm(_) if key == VK_RETURN && !keys.repeat => {
                     self.confirm(c)
                 }
@@ -613,7 +623,7 @@ impl App {
         self.mouse = p;
         self.focus = None;
         if self.popup.is_some() && self.frame.popup.is_none_or(|r| !r.contains(p)) {
-            if self.popup != Some(Popup::Saving) {
+            if !self.saving() {
                 self.dismiss();
             }
             return;
@@ -963,7 +973,7 @@ impl App {
                     self.down(c, p);
                 }
             }
-            Event::Context(_) if self.popup == Some(Popup::Saving) || self.in_editor() => {}
+            Event::Context(_) if self.saving() || self.in_editor() => {}
             Event::Context(p) => {
                 if self.popup.is_some() {
                     self.dismiss();

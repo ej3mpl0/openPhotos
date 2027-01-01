@@ -8,6 +8,7 @@ use crate::{
     render::ink::{self, Drawing},
 };
 use std::{
+    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
     ptr,
     time::SystemTime,
@@ -51,8 +52,35 @@ pub struct Edit {
 }
 
 pub fn same_path(path: &Path, source: &Path) -> bool {
-    path.as_os_str().eq_ignore_ascii_case(source.as_os_str())
-        || path.exists() && std::fs::canonicalize(path).ok() == std::fs::canonicalize(source).ok()
+    if source.as_os_str().is_empty() {
+        return false;
+    }
+    if path.as_os_str().eq_ignore_ascii_case(source.as_os_str()) {
+        return true;
+    }
+    if !path.exists() {
+        return false;
+    }
+    // A hard link can have a different canonical name. Compare the volume
+    // and file ID when available, following junctions and symbolic links.
+    fn identity(path: &Path) -> Option<(u64, [u8; 16])> {
+        let file = std::fs::OpenOptions::new().access_mode(0).open(path).ok()?;
+        let mut info = FILE_ID_INFO::default();
+        unsafe {
+            GetFileInformationByHandleEx(
+                HANDLE(file.as_raw_handle()),
+                FileIdInfo,
+                (&mut info as *mut FILE_ID_INFO).cast(),
+                size_of_val(&info) as u32,
+            )
+            .ok()?;
+        }
+        Some((info.VolumeSerialNumber, info.FileId.Identifier))
+    }
+    match (identity(path), identity(source)) {
+        (Some(a), Some(b)) => a == b,
+        _ => std::fs::canonicalize(path).ok() == std::fs::canonicalize(source).ok(),
+    }
 }
 
 fn encode(
@@ -251,6 +279,11 @@ impl Edit {
                 )?;
             }
         } else {
+            if let Source::File(item) = &self.source
+                && same_path(&path, &item.path)
+            {
+                return Err(E_INVALIDARG.into());
+            }
             // The common Save dialog already made the user confirm overwrites.
             std::fs::rename(&tmp.0, &path).map_err(|_| Error::from(E_FAIL))?;
         }

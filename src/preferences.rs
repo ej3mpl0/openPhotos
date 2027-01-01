@@ -42,6 +42,7 @@ pub struct Preferences {
     pub strip: bool,
     pub wheel_navigation: bool,
     pub looping: bool,
+    pub pause_on_minimize: bool,
     pub audio: Audio,
     pub interval: u32,
     pub backdrop: Backdrop,
@@ -59,6 +60,7 @@ impl Default for Preferences {
             strip: true,
             wheel_navigation: false,
             looping: false,
+            pause_on_minimize: true,
             audio: Audio::default(),
             interval: 5,
             backdrop: Backdrop::Dark,
@@ -70,9 +72,15 @@ impl Default for Preferences {
 }
 
 fn base() -> Option<PathBuf> {
-    env::var_os("OPENPHOTOS_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("OpenPhotos")))
+    if let Some(home) = env::var_os("OPENPHOTOS_HOME") {
+        return Some(home.into());
+    }
+    // Desktop tests exercise delayed saves. Only write a test profile
+    // when the caller supplied one explicitly.
+    if cfg!(test) {
+        return None;
+    }
+    env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("OpenPhotos"))
 }
 
 impl Preferences {
@@ -128,6 +136,7 @@ impl Preferences {
                 "strip" => p.strip = on,
                 "wheel" => p.wheel_navigation = on,
                 "loop" => p.looping = on,
+                "pause_on_minimize" => p.pause_on_minimize = value != "0",
                 "muted" => p.audio.muted = on,
                 "volume" => p.audio.volume = value.parse::<u8>().unwrap_or(75).min(100),
                 "interval" => p.interval = value.parse::<u32>().unwrap_or(5).clamp(1, 60),
@@ -198,6 +207,7 @@ impl Preferences {
             ("strip", self.strip),
             ("wheel", self.wheel_navigation),
             ("loop", self.looping),
+            ("pause_on_minimize", self.pause_on_minimize),
             ("muted", self.audio.muted),
         ] {
             let _ = writeln!(text, "{k}={}", v as u8);
@@ -274,6 +284,18 @@ impl Preferences {
 mod tests {
     use super::*;
     use crate::checks::Scratch;
+
+    #[test]
+    fn pause_on_minimize_is_opt_out_and_independent_of_mute() {
+        let mut p = Preferences::parse("muted=1\nvolume=36\nloop=1");
+        assert!(p.pause_on_minimize);
+        assert!(Preferences::parse("pause_on_minimize=invalid").pause_on_minimize);
+        p.pause_on_minimize = false;
+        let restored = Preferences::parse(&p.encode().unwrap());
+        assert!(!restored.pause_on_minimize);
+        assert!(restored.audio.muted && restored.looping);
+        assert_eq!(restored.audio.volume, 36);
+    }
 
     #[test]
     fn bounded_settings_and_unicode_round_trip() {

@@ -107,6 +107,7 @@ pub enum Action {
     Seek,
     Skip(i8),
     Loop,
+    PauseOnMinimize,
     Speed,
     Rate(u16),
     Trim,
@@ -466,6 +467,7 @@ impl Ui<'_> {
         let mut left = 14.;
         let width = if compact { 112. } else { 143. };
         let save = rect(right - width, cy - 17., width, 34.);
+        let mut title_end = save.x;
         let clip = self.app.trim.is_some();
         self.label_button(
             rect(left, cy - 17., 77., 34.),
@@ -523,7 +525,6 @@ impl Ui<'_> {
                     "Redo   Ctrl+Y",
                     editor.can_redo(),
                 ),
-                (Action::Copy, Icon::Copy, "Copy image   Ctrl+C", true),
             ] {
                 if enabled {
                     self.btn(left, cy, action, icon, tip, false);
@@ -532,11 +533,23 @@ impl Ui<'_> {
                 }
                 left += 39.;
             }
+            let wide = save.x - left >= 192.;
+            let width = if wide { 168. } else { 78. };
+            let copy = rect(save.x - width - 9., save.y, width, save.h);
+            self.label_button(
+                copy,
+                Action::Copy,
+                Some(Icon::Copy),
+                if wide { "Copy to clipboard" } else { "Copy" },
+                false,
+                "Copy edited image to clipboard   Ctrl+C",
+            );
+            title_end = copy.x;
         }
-        if save.x - left > 110. {
+        if title_end - left > 110. {
             let title = self.app.label();
-            let w = (save.x - left - 24.).min(self.c.width(&title, 14., Medium) + 10.);
-            let start = (r.cx() - w / 2.).clamp(left + 12., (save.x - w - 12.).max(left + 12.));
+            let w = (title_end - left - 24.).min(self.c.width(&title, 14., Medium) + 10.);
+            let start = (r.cx() - w / 2.).clamp(left + 12., (title_end - w - 12.).max(left + 12.));
             self.c
                 .text(rect(start, r.y, w, r.h), &title, 14., Medium, Center, INK);
         }
@@ -553,7 +566,7 @@ impl Ui<'_> {
             if clip {
                 "Save as MP4   Enter"
             } else {
-                "Save a copy   Enter"
+                "Save a copy   Ctrl+S or Enter"
             },
         );
     }

@@ -161,12 +161,16 @@ impl Ui<'_> {
     pub(super) fn panel(&mut self, popup: &Popup) {
         match popup {
             Popup::Speed => self.speed_menu(),
-            Popup::Saving => {
-                if self.app.progress.is_none() {
-                    let r = self.backdrop_panel(290., 88.);
-                    self.c.text(r, "Saving photo…", 16., Medium, Center, INK);
-                    return;
-                }
+            Popup::SavingPhoto { clipboard, .. } => {
+                let r = self.backdrop_panel(290., 88.);
+                let label = if *clipboard {
+                    "Copying photo…"
+                } else {
+                    "Saving photo…"
+                };
+                self.c.text(r, label, 16., Medium, Center, INK);
+            }
+            Popup::SavingClip => {
                 let r = self.backdrop_panel(406., 163.);
                 let Some(progress) = &self.app.progress else {
                     return;
@@ -225,6 +229,7 @@ impl Ui<'_> {
                 self.input_text(input.inset(9.), &self.app.rename, true);
                 self.confirm_buttons(r, "Save");
             }
+            Popup::Confirm(_) if self.app.leaving_photo() => self.photo_exit(),
             Popup::Confirm(a) => {
                 let (title, sub, label) = match a {
                     Action::CancelEdit | Action::Close => (
@@ -287,6 +292,55 @@ impl Ui<'_> {
             }
         }
     }
+    fn photo_exit(&mut self) {
+        let r = self.backdrop_panel(448., 234.);
+        self.heading(r, "Keep your edits?");
+        let x = r.x + 23.;
+        let w = r.w - 46.;
+        self.c.text(
+            rect(x, r.y + 54., w, 24.),
+            "The original photo will stay unchanged.",
+            14.,
+            Regular,
+            Left,
+            SOFT,
+        );
+        let half = (w - 10.) / 2.;
+        self.label_button(
+            rect(x, r.y + 96., half, 40.),
+            Action::Export,
+            Some(Icon::Export),
+            "Save a copy",
+            true,
+            "Ctrl+S or Enter",
+        );
+        self.label_button(
+            rect(x + half + 10., r.y + 96., half, 40.),
+            Action::Copy,
+            Some(Icon::Copy),
+            "Copy to clipboard",
+            false,
+            "Ctrl+C",
+        );
+        self.c.fill(rect(x, r.y + 157., w, 1.), LINE);
+        self.label_button(
+            rect(x, r.bottom() - 57., 98., 34.),
+            Action::Confirm,
+            None,
+            "Discard",
+            false,
+            "Discard these edits",
+        );
+        self.label_button(
+            rect(x + w - 126., r.bottom() - 57., 126., 34.),
+            Action::Dismiss,
+            None,
+            "Keep editing",
+            false,
+            "Esc",
+        );
+    }
+
     fn confirm_buttons(&mut self, r: Rect, label: &str) {
         self.label_button(
             rect(r.right() - 264., r.bottom() - 58., 105., 36.),
@@ -492,12 +546,12 @@ impl Ui<'_> {
     }
 
     fn settings(&mut self) {
-        let r = self.backdrop_panel(470., 465.);
+        let r = self.backdrop_panel(470., 500.);
         self.heading(r, "Settings");
         let p = &self.app.prefs;
         let x = r.x + 23.;
         let width = r.w - 46.;
-        let row = ((r.h - 137.) / 6.).min(51.);
+        let row = ((r.h - 137.) / 7.).min(51.);
         let mut y = r.y + 59.;
         for (key, label, on) in [
             (Action::History, "Remember recent files", p.history),
@@ -508,6 +562,11 @@ impl Ui<'_> {
                 p.wheel_navigation,
             ),
             (Action::Loop, "Loop videos", p.looping),
+            (
+                Action::PauseOnMinimize,
+                "Pause videos when minimized",
+                p.pause_on_minimize,
+            ),
         ] {
             let b = rect(x, y, width, row);
             let hover = self.hit(b, key, "");

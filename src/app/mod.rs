@@ -51,7 +51,8 @@ pub enum Popup {
     Menu(Point),
     Sort(Point),
     Speed,
-    Saving,
+    SavingClip,
+    SavingPhoto { clipboard: bool, close: bool },
     Help,
     Settings,
     Confirm(Action),
@@ -255,6 +256,20 @@ impl App {
     }
     pub fn in_editor(&self) -> bool {
         self.photo.is_some() || self.trim.is_some()
+    }
+    pub fn saving(&self) -> bool {
+        matches!(
+            self.popup,
+            Some(Popup::SavingClip | Popup::SavingPhoto { .. })
+        )
+    }
+
+    pub fn leaving_photo(&self) -> bool {
+        self.photo.is_some()
+            && matches!(
+                self.popup,
+                Some(Popup::Confirm(Action::CancelEdit | Action::Close))
+            )
     }
     pub fn can_crop(&self) -> bool {
         self.mode == Mode::View
@@ -588,15 +603,11 @@ impl App {
         let Some(file) = self.catalog.current() else {
             return;
         };
-        let mut audio = self.prefs.audio;
-        // A saved clip and a recovered trim session open paused. Keep the
-        // first frame silent until the media engine has finished opening.
-        audio.muted |= self.pause_on_ready;
         match Player::open(
             &file.path,
             c,
             self.wake,
-            audio,
+            self.playback_audio(),
             self.prefs.looping && !self.slideshow && self.trim.is_none(),
         ) {
             Ok(v) => self.video = Some(v),
@@ -754,7 +765,19 @@ impl App {
             return;
         }
         self.minimized = minimized;
+        let background = minimized && !self.pause_when_hidden();
+        self.sync_audio();
+        if let Some(v) = &mut self.video {
+            v.set_background(background);
+            trace(format_args!(
+                "video minimized={minimized} background={background} position={:.3}",
+                v.position()
+            ));
+        }
         if minimized {
+            if let Some(motion) = self.zoom_motion.take() {
+                self.view = motion.to;
+            }
             self.depot.suspend();
             self.upgrade_at = None;
             c.trim();
@@ -763,8 +786,9 @@ impl App {
                 && let Some(v) = &mut self.video
                 && !v.playing()
                 && !v.ended
+                && v.toggle().is_ok()
             {
-                let _ = v.toggle();
+                trace("video resumed on restore");
             }
             self.schedule();
             self.dirty = true;
@@ -908,39 +932,14 @@ impl App {
         {
             self.dirty |= animation.update(c, now);
         }
-        if let Some(v) = &mut self.video {
-            match v.update(c, now) {
-                Ok(changed) => {
-                    self.dirty |= changed;
-                    if v.frame().is_some() && self.pause_on_ready && v.playing() {
-                        self.pause_on_ready = false;
-                        if v.toggle().is_ok() {
-                            trace("paused at first frame");
-                            self.dirty = true;
-                        }
-                        let mut audio = self.prefs.audio;
-                        if let Some(trim) = &mut self.trim {
-                            audio.muted |= !trim.audio;
-                            if let Some(at) = trim.restore_position.take() {
-                                let _ = v.seek(at);
-                            }
-                        }
-                        v.audio(audio);
-                    }
-                    if self.minimized && v.playing() && v.frame().is_some() && v.toggle().is_ok() {
-                        self.resume_video = true;
-                    }
-                    if v.ended && self.slideshow && self.popup.is_none() && !self.minimized {
-                        self.step(c, 1);
-                    }
-                }
-                Err(e) => {
-                    trace(format_args!("video decode error {:?}", e.code()));
-                    self.video_error();
-                }
-            }
+        self.advance_video(c, now);
+        if self.slideshow
+            && self.popup.is_none()
+            && !self.minimized
+            && self.video.as_ref().is_some_and(|v| v.ended)
+        {
+            self.step(c, 1);
         }
-        self.update_trim(c);
         let awake =
             !self.minimized && (self.slideshow || self.video.as_ref().is_some_and(Player::playing));
         if self.awake != awake {
@@ -989,7 +988,7 @@ impl App {
         if due(self.save_at) {
             self.save();
         }
-        self.finish_edit();
+        self.finish_edit(crate::clipboard::copy_image);
     }
 
     pub fn deadline(&self) -> Option<Instant> {

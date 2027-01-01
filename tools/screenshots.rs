@@ -133,7 +133,9 @@ fn render_store_screens() {
     let check_layouts = output.join("layouts").is_dir();
     let save = |app: &mut App, canvas: &mut Canvas, name: &str| {
         render(app, canvas, name);
-        if !check_layouts || app.mode != crate::app::Mode::View {
+        if !check_layouts
+            || (app.mode != crate::app::Mode::View && app.popup != Some(Popup::Settings))
+        {
             return;
         }
         // Render both sides of the toolbar breakpoints. A button can be on
@@ -163,6 +165,12 @@ fn render_store_screens() {
             canvas.resize(pixels, dpi).unwrap();
             app.resized(canvas);
             paint(app, canvas);
+            if app.photo.is_some() {
+                let copy = app.frame.target(Action::Copy).unwrap();
+                let save = app.frame.target(Action::Export).unwrap();
+                assert!(copy.right() < save.x || save.right() < copy.x);
+                assert!(copy.w >= 72. && save.w >= 100.);
+            }
             for hit in &app.frame.hits {
                 let b = hit.rect;
                 assert!(
@@ -186,7 +194,7 @@ fn render_store_screens() {
             if matches!(w, 550 | 1020 | 1260) {
                 render(app, canvas, &format!("layouts/{name}-{w}"));
             }
-            if w == 550 && app.in_editor() {
+            if w == 550 && app.in_editor() && app.popup.is_none() {
                 key(app, canvas, 0x70); // F1
                 assert!(matches!(app.popup, Some(Popup::Help)));
                 render(app, canvas, &format!("layouts/{name}-help"));
@@ -249,6 +257,10 @@ fn render_store_screens() {
     mark(&mut app, &canvas, &[(0.51, 0.45), (0.667, 0.60)]);
     app.mouse = pt(-100., -100.);
     save(&mut app, &mut canvas, "11-draw");
+    click(&mut app, &canvas, Action::CancelEdit);
+    save(&mut app, &mut canvas, "12-keep-edits");
+    click(&mut app, &canvas, Action::Dismiss);
+    assert!(app.photo.as_ref().unwrap().can_undo());
     click(&mut app, &canvas, Action::Turn);
     click(&mut app, &canvas, Action::Crop);
     click(&mut app, &canvas, Action::Ratio(crate::app::Aspect::Square));

@@ -26,6 +26,9 @@ impl App {
         self.dirty = true;
     }
     pub(super) fn popup(&mut self, popup: Popup) {
+        if let Some(editor) = &mut self.photo {
+            editor.finish_drag();
+        }
         self.popup = Some(popup);
         self.focus = None;
         self.search = false;
@@ -118,8 +121,9 @@ impl App {
                 let suggested = format!("{name} - copy.png");
                 let path = match shell::picker(self.hwnd, Pick::Save(&suggested)) {
                     Ok(Some(path)) => path,
-                    Ok(None) => return,
+                    Ok(None) => return self.dismiss(),
                     Err(_) => {
+                        self.dismiss();
                         self.toast("Couldn't open the file dialog");
                         return;
                     }
@@ -132,6 +136,11 @@ impl App {
     }
 
     pub(crate) fn export_image(&mut self, c: &Canvas, target: Target) {
+        let leaving = self.leaving_photo();
+        let close = self.popup == Some(Popup::Confirm(Action::Close));
+        if leaving {
+            self.dismiss();
+        }
         let Some(item) = self.catalog.current() else {
             return;
         };
@@ -157,14 +166,13 @@ impl App {
                 .map(|editor| editor.state.drawing.clone())
                 .unwrap_or_default(),
         };
-        if self.photo.is_some() && matches!(job.target, Target::Copy(_)) {
-            self.popup(Popup::Saving);
+        let clipboard = matches!(job.target, Target::Clipboard);
+        if self.photo.is_some() && (leaving || !clipboard) {
+            // Block further edits until the requested save or copy succeeds.
+            // A regular Ctrl+C stays non-modal so the user can keep drawing.
+            self.popup(Popup::SavingPhoto { clipboard, close });
         } else {
-            self.toast(if matches!(job.target, Target::Clipboard) {
-                "Copying…"
-            } else {
-                "Saving…"
-            });
+            self.toast(if clipboard { "Copying…" } else { "Saving…" });
         }
         self.start_export(move || {
             let _apartment = Apartment::init(COINIT_MULTITHREADED)?;
@@ -191,7 +199,7 @@ impl App {
         }
     }
 
-    pub(super) fn finish_edit(&mut self) {
+    pub(crate) fn finish_edit(&mut self, publish: impl FnOnce(HWND, &[u8], &[u8]) -> Result<()>) {
         let Some(job) = &self.editing else {
             return;
         };
@@ -202,8 +210,9 @@ impl App {
         };
         self.editing = None;
         let progress = self.progress.take();
-        let photo_save = self.popup == Some(Popup::Saving) && progress.is_none();
-        if self.popup == Some(Popup::Saving) {
+        let photo_save = matches!(self.popup, Some(Popup::SavingPhoto { .. }));
+        let close = matches!(self.popup, Some(Popup::SavingPhoto { close: true, .. }));
+        if self.saving() {
             self.dismiss();
         }
         match result {
@@ -214,13 +223,24 @@ impl App {
                 self.toast("Clip saved");
             }
             Ok(Output::Saved { path, .. }) if photo_save => {
-                self.photo = None;
-                self.open(path);
-                self.toast("Edited copy saved");
+                if close {
+                    self.exiting = true;
+                } else {
+                    self.photo = None;
+                    self.open(path);
+                    self.toast("Edited copy saved");
+                }
             }
             Ok(Output::Clipboard { png, dib }) => {
-                if clipboard::copy_image(self.hwnd, &png, &dib).is_ok() {
-                    self.toast("Image copied");
+                if publish(self.hwnd, &png, &dib).is_ok() {
+                    if close {
+                        self.exiting = true;
+                    } else {
+                        if photo_save {
+                            self.leave_editor();
+                        }
+                        self.toast("Image copied to clipboard");
+                    }
                 } else {
                     self.toast("The clipboard is busy");
                 }
@@ -447,9 +467,7 @@ impl App {
         let audio = &mut self.prefs.audio;
         audio.volume = vol.clamp(0, 100) as u8;
         audio.muted = audio.volume == 0;
-        if let Some(v) = &self.video {
-            v.audio(*audio);
-        }
+        self.sync_audio();
         self.dirty = true;
         self.save_later();
     }
@@ -510,6 +528,9 @@ impl App {
         match a {
             Dismiss => self.dismiss(),
             Confirm => self.confirm(c),
+            CancelEdit if self.editing.is_some() => {
+                self.toast("Wait for the current operation to finish");
+            }
             CancelEdit => {
                 if self.unsaved_edits() {
                     self.popup(Popup::Confirm(CancelEdit));
@@ -568,6 +589,10 @@ impl App {
             Forget => self.popup(Popup::Confirm(Forget)),
             Wheel => {
                 self.prefs.wheel_navigation = !self.prefs.wheel_navigation;
+                self.save_later();
+            }
+            PauseOnMinimize => {
+                self.prefs.pause_on_minimize = !self.prefs.pause_on_minimize;
                 self.save_later();
             }
             Fullscreen if self.mode == Mode::View => self.set_fullscreen(!self.fullscreen),
@@ -756,12 +781,7 @@ impl App {
                 || self.video.as_ref().is_some_and(|v| v.frame().is_none()) =>
             {
                 self.pause_on_ready = !self.pause_on_ready;
-                if let Some(video) = &self.video {
-                    let mut audio = self.prefs.audio;
-                    audio.muted |=
-                        self.pause_on_ready || self.trim.as_ref().is_some_and(|t| !t.audio);
-                    video.audio(audio);
-                }
+                self.sync_audio();
             }
             Play => self.play(),
             Skip(delta) => self.seek_by(delta as f64),
@@ -774,9 +794,7 @@ impl App {
                 if !audio.muted && audio.volume == 0 {
                     audio.volume = 50;
                 }
-                if let Some(v) = &self.video {
-                    v.audio(*audio);
-                }
+                self.sync_audio();
                 self.save_later();
             }
             Loop => {

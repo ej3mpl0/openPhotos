@@ -25,7 +25,7 @@ for (const [family, face, variant] of [
 // gallery is numbered by display order, matching the localized captions.
 const items = [
   ['01-viewer', 'Photos and videos\nin one window', 'Your photos and videos, together.'],
-  ['11-draw', 'Draw on a photo and save a copy', 'Point out the details.'],
+  ['11-draw', 'Draw on a photo, then copy or save it', 'Point out the details.'],
   ['05-video', 'Jump back or forward ten seconds', 'Replay the moment.'],
   ['10-trim', 'Pick the start and end of your clip', 'Keep your favorite part.'],
   ['03-compare', 'Compare two photos\nwith synchronized zoom', 'Two shots. One keeper.'],
@@ -258,4 +258,10 @@ for (const [i, [name]] of items.entries()) {
 const hero = createCanvas(1920, 1080)
 hero.getContext('2d').drawImage(cover, 0, 0, 1920, 1080)
 await save(hero, path.join(out, 'Cover-1920x1080.png'))
-if (docs) await jpg(hero, path.join(docs, 'cover.jpg'), 1280)
+if (docs) {
+  await jpg(hero, path.join(docs, 'cover.jpg'), 1280)
+  for (const name of ['07-settings', '12-keep-edits']) {
+    const shot = await loadImage(path.join(screens, name + '.png'))
+    await jpg(shot, path.join(docs, name + '.jpg'), 1088)
+  }
+}

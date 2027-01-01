@@ -152,6 +152,19 @@ struct Surface {
 }
 
 impl Surface {
+    fn transfer(&self, engine: &IMFMediaEngine) -> Result<()> {
+        let dst = RECT {
+            right: self.size.w as i32,
+            bottom: self.size.h as i32,
+            ..Default::default()
+        };
+        let black = MFARGB {
+            rgbAlpha: 255,
+            ..Default::default()
+        };
+        unsafe { engine.TransferVideoFrame(&self.texture, None, &dst, Some(&black)) }
+    }
+
     fn new(canvas: &Canvas, engine: &IMFMediaEngine) -> Result<Self> {
         unsafe {
             let mut size = Size::default();
@@ -210,6 +223,8 @@ pub struct Player {
     pub ended: bool,
     frames: u64,
     play_requested: bool,
+    background_interval: Option<Duration>,
+    deferred_frame: bool,
     pending_seek: Option<f64>,
     seek_until: Option<Instant>,
     opened: Instant,
@@ -267,6 +282,8 @@ impl Player {
                 ended: false,
                 frames: 0,
                 play_requested: true,
+                background_interval: None,
+                deferred_frame: false,
                 pending_seek: None,
                 seek_until: None,
                 opened: now,
@@ -385,7 +402,17 @@ impl Player {
         unsafe { self.engine.GetPlaybackRate() }
     }
     pub fn set_speed(&self, rate: f64) -> Result<()> {
-        unsafe { self.engine.SetPlaybackRate(rate) }
+        // Play() restores the default rate, including on an automatic resume.
+        // Keep it in sync with the current rate even when the user is paused.
+        unsafe {
+            let previous = self.speed();
+            self.engine.SetPlaybackRate(rate)?;
+            if let Err(e) = self.engine.SetDefaultPlaybackRate(rate) {
+                let _ = self.engine.SetPlaybackRate(previous);
+                return Err(e);
+            }
+        }
+        Ok(())
     }
     pub fn audio(&self, audio: Audio) {
         unsafe {
@@ -395,6 +422,30 @@ impl Player {
     }
     pub fn has_audio(&self) -> bool {
         unsafe { self.engine.HasAudio().as_bool() }
+    }
+    pub fn set_background(&mut self, background: bool) {
+        if self.background_interval.is_some() == background {
+            return;
+        }
+        self.background_interval = background.then(|| {
+            // Some frame servers stall the audio clock or miss keyframes
+            // if nobody drains samples. Allow up to two frame periods,
+            // with headroom for the normal Windows timer granularity.
+            let period = self.frame_duration().unwrap_or(1. / 60.);
+            let delay = (period * 1.75 / self.speed().max(0.5)).clamp(0.008, 0.100);
+            Duration::from_secs_f64(delay)
+        });
+        if !background
+            && std::mem::take(&mut self.deferred_frame)
+            && let Some(s) = &self.surface
+        {
+            // A low-rate or ended stream may never signal another frame.
+            match s.transfer(&self.engine) {
+                Ok(()) => self.frames += 1,
+                Err(e) => trace(format_args!("video restore transfer {:?}", e.code())),
+            }
+        }
+        self.next_tick = Instant::now();
     }
     pub fn frame(&self) -> Option<&Bitmap> {
         self.surface
@@ -459,32 +510,35 @@ impl Player {
         // signalling SEEKED. Drain the previous frame before submitting
         // another seek, otherwise the thumb can stop on the wrong image.
         let ready = self.seek_until.is_none() || !unsafe { self.engine.IsSeeking().as_bool() };
-        self.next_tick = now + Duration::from_millis(if self.surface.is_some() { 8 } else { 100 });
         let Some(s) = &self.surface else {
+            self.next_tick = now + Duration::from_millis(100);
             return Ok(dirty);
         };
+        // The first frame and seeks need a real transfer, even while hidden.
+        // During continuous background playback skip the full texture copy.
+        let background = self.background_interval.filter(|_| {
+            self.frames > 0
+                && self.play_requested
+                && !self.ended
+                && self.seek_until.is_none()
+                && self.pending_seek.is_none()
+        });
+        self.next_tick = now + background.unwrap_or(Duration::from_millis(8));
         unsafe {
             // The projected Result<i64> also accepts S_FALSE, which means no new frame.
             let mut pts = 0;
             let tick = (self.engine.vtable().OnVideoStreamTick)(self.engine.as_raw(), &mut pts);
             if tick == S_OK {
-                let dst = RECT {
-                    right: s.size.w as i32,
-                    bottom: s.size.h as i32,
-                    ..Default::default()
-                };
-                let black = MFARGB {
-                    rgbAlpha: 255,
-                    ..Default::default()
-                };
-                self.engine
-                    .TransferVideoFrame(&s.texture, None, &dst, Some(&black))?;
-                if self.frames == 0 {
-                    trace("video first frame");
+                self.deferred_frame = background.is_some();
+                if !self.deferred_frame {
+                    s.transfer(&self.engine)?;
+                    if self.frames == 0 {
+                        trace("video first frame");
+                    }
+                    self.frames += 1;
+                    self.seek_until = None;
+                    dirty = true;
                 }
-                self.frames += 1;
-                self.seek_until = None;
-                dirty = true;
             }
         }
         if ready && let Some(time) = self.pending_seek.take() {

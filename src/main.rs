@@ -136,16 +136,29 @@ impl Host {
     }
 }
 
-fn resize_live() {
-    // Interactive sizing runs inside DefWindowProc's nested modal loop.
+// DefWindowProc owns the message loop during a drag. Leave queued commands,
+// file changes and device recovery to the outer pump. A synchronous resize
+// can also arrive inside a draw or native dialog while the host is borrowed.
+fn live_frame(resize: bool) -> Option<Instant> {
     LIVE.with(|state| {
-        if let Ok(mut live) = state.try_borrow_mut()
-            && let Some(host) = live.as_mut()
-            && host.resize().is_ok()
-        {
-            let _ = host.app.draw(host.canvas.as_ref().unwrap());
+        let mut live = state.try_borrow_mut().ok()?;
+        let host = live.as_mut()?;
+        if resize {
+            host.resize().ok()?;
         }
-    });
+        if (!resize && host.app.video.is_none()) || window::minimized(host.app.hwnd) {
+            return None;
+        }
+        let canvas = host.canvas.as_ref()?;
+        if host.app.video.is_some() {
+            host.app.advance_video(canvas, Instant::now());
+        }
+        if host.app.dirty && host.app.draw(canvas).is_err() {
+            host.app.dirty = true;
+            return None;
+        }
+        host.app.video.as_ref()?.deadline()
+    })
 }
 
 fn run() -> Result<()> {

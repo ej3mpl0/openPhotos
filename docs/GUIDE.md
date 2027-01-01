@@ -2,7 +2,7 @@
 
 [Spanish user guide](https://github.com/ej3mpl0/openPhotos/blob/main/docs/es-ES/guide.md) · [Download OpenPhotos](https://github.com/ej3mpl0/openPhotos/releases/latest)
 
-In OpenPhotos 1.1.0, press **Ctrl+E** to edit a photo or trim a video. Both editors save a separate copy. During video playback, press **V** to choose a speed or **Shift+V** to return to 1×.
+Press **Ctrl+E** to edit a photo or trim a video. Both editors save a separate copy. During video playback, press **V** to choose a speed or **Shift+V** to return to 1×.
 
 Choose **Open file** or **Open folder** on the home screen. You can also drag a file or folder onto the window, or paste a screenshot with **Ctrl+V**.
 
@@ -55,7 +55,11 @@ Choose **Edit** or press **Ctrl+E** on a still photo. You can switch between **D
 
 - **Draw** (**D**). Pick a pen (**B**), highlighter (**M**), arrow (**A**), rectangle or ellipse. Choose a color and stroke width, then drag on the photo. The eraser (**E**) removes a whole stroke. Use the wheel to zoom, **H** to pan and **F** to fit the image.
 - **Crop** (**X**). Drag to draw a selection, move it by dragging inside, or resize it by an edge or corner. Keys **1–5** select free, square, 4:3, 3:2 and 16:9 crops. **R** swaps width and height in rectangular presets. **0** resets the crop. The circular arrow rotates the photo and its marks together.
-- **Undo** with **Ctrl+Z** and redo with **Ctrl+Y** or **Ctrl+Shift+Z**. **Ctrl+C** copies the edited image. **Enter** or **Ctrl+S** saves a new PNG or JPEG with the marks, rotation and crop applied at source resolution. **Esc** leaves the editor and asks before discarding changes.
+- **Undo** with **Ctrl+Z** and redo with **Ctrl+Y** or **Ctrl+Shift+Z**.
+- Choose **Copy to clipboard** (**Ctrl+C**) to paste the edited image into another app and keep drawing. In a narrow window the button says **Copy**.
+- Choose **Save a copy** (**Ctrl+S** or **Enter**) to create a PNG or JPEG and open it in the viewer. Both options include the marks, rotation and crop at source resolution.
+
+If you press **Esc** or close the window with pending edits, choose whether to save, copy, discard or keep editing. Cancelling the file dialog or encountering a busy clipboard leaves your changes in the editor.
 
 Zoom has no effect on the exported area. Keep the original for its metadata. Outside the editor, **Ctrl+S** can replace a rotated JPEG, PNG, BMP or single-page TIFF after confirmation. Re-encoding may reduce JPEG quality. Saving a frame from an animation produces a still image.
 
@@ -71,7 +75,9 @@ Zoom has no effect on the exported area. Keep the original for its metadata. Out
 | Return to normal speed (1×) | Shift+V |
 | Loop playback | L |
 
-The buttons flanking Play jump back or forward **10 seconds**. Use the side arrows or filmstrip to change files. Drag the timeline to seek. Click the speed button and choose **1× Normal** to reset playback in one step. **Ctrl+C** copies a frame and **Ctrl+Shift+S** saves it as an image. A slideshow waits for a video to finish. Minimizing pauses playback until you restore the window.
+The buttons flanking Play jump back or forward **10 seconds**. Use the side arrows or filmstrip to change files. Drag the timeline to seek. Click the speed button and choose **1× Normal** to reset playback in one step. **Ctrl+C** copies a frame and **Ctrl+Shift+S** saves it as an image. A slideshow waits for a video to finish.
+
+You can move and resize the window while a video plays. By default, minimizing pauses playback and restoring the window resumes it at your chosen speed. To keep listening while minimized, open **Settings** and turn off **Pause videos when minimized**. The player remembers your volume and mute settings. A video you paused stays paused. Trim previews always pause when minimized.
 
 ## Trim a video
 

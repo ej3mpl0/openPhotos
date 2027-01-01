@@ -30,6 +30,7 @@ use windows::{
 
 const CLASS: PCWSTR = w!("OpenPhotos.Viewer.1");
 const OPEN: usize = 0x4f50484f;
+mod moving;
 
 #[derive(Default, Clone, Copy)]
 pub struct Keys {
@@ -571,10 +572,14 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             WM_ERASEBKGND => return LRESULT(1),
             WM_DWMCOMPOSITIONCHANGED => set_frame(hwnd, CHROME.with_borrow(|c| c.fullscreen)),
             WM_PAINT => { let _ = ValidateRect(Some(hwnd),None); emit(Event::Paint); }
-            WM_ENTERSIZEMOVE => SIZING.set(true),
-            WM_EXITSIZEMOVE => { SIZING.set(false); emit(Event::Resize); }
+            WM_ENTERSIZEMOVE => { SIZING.set(true); moving::advance(hwnd,false); }
+            WM_EXITSIZEMOVE => { SIZING.set(false); moving::stop(hwnd); emit(Event::Resize); }
+            WM_TIMER if wp.0 == moving::FALLBACK => {
+                let _ = KillTimer(Some(hwnd), moving::FALLBACK);
+                if SIZING.get() { moving::advance(hwnd,false); }
+            }
             WM_SIZE => {
-                if SIZING.get() { crate::resize_live(); }
+                if SIZING.get() { moving::advance(hwnd,true); }
                 else { emit(Event::Resize); }
             }
             WM_DPICHANGED => {
@@ -584,7 +589,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 emit(Event::Resize);
             }
             WM_CLOSE => emit(Event::Close),
-            WM_DESTROY => PostQuitMessage(0),
+            WM_DESTROY => {
+                if SIZING.replace(false) { moving::stop(hwnd); }
+                PostQuitMessage(0);
+            }
             WM_SETFOCUS => emit(Event::Activate),
             WM_KILLFOCUS => emit(Event::LostFocus),
             WM_CAPTURECHANGED if !RELEASING_CAPTURE.get() => emit(Event::CancelDrag),
@@ -644,7 +652,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     return LRESULT(1);
                 }
             }
-            WM_WAKE => {}
+            WM_WAKE => if SIZING.get() { moving::advance(hwnd,false); }
             _ => return DefWindowProcW(hwnd,msg,wp,lp),
         }
         LRESULT(0)
