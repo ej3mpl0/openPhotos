@@ -1,5 +1,7 @@
 # OpenPhotos website
 
+[Guía de publicación en español](README.es.md)
+
 [openphotos.dev](https://openphotos.dev/) is a static site hosted by the Cloudflare Worker `openphotos-dev-web`. Edit the files in [public/](public/). There is no separate generator or application server.
 
 | To change | Edit |

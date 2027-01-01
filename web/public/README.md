@@ -13,7 +13,7 @@ Open `index.html` locally or serve the entire directory from a static web server
 
 ## Maintaining the page
 
-The source for [openphotos.dev](https://openphotos.dev/) lives in [web/public](https://github.com/ej3mpl0/openPhotos/tree/main/web/public). See the [publishing guide](https://github.com/ej3mpl0/openPhotos/tree/main/web#publish-from-github) for local checks, deployment and rollback.
+The source for [openphotos.dev](https://openphotos.dev/) lives in [web/public](https://github.com/ej3mpl0/openPhotos/tree/main/web/public). See the [publishing guide](https://github.com/ej3mpl0/openPhotos/tree/main/web#publish-from-github) for local checks, deployment and rollback. A [Spanish publishing guide](https://github.com/ej3mpl0/openPhotos/blob/main/web/README.es.md) is also available.
 
 `index.html` contains the page, links, feature panels, and initial benchmark figures. `styles.css` controls layout and motion. `app.js` runs the carousel, viewer, editor, screenshots, feature tabs and charts. `assets/` contains local media and typefaces. Keep `releases.js` alongside `app.js` when publishing. There are no package or build dependencies.
 
