@@ -26,7 +26,11 @@ The last command runs the tests and a dry run. It needs no Cloudflare credential
 
 ## Publish from GitHub
 
-Push a change under `web/` to `main` or merge a pull request that changes that directory. With Workers Builds connected, Cloudflare runs the tests and publishes the contents of `web/public/`. Desktop releases and website deployments are independent. The page checks the latest stable Windows release on GitHub in the browser, so publishing a new installer does not require a web commit.
+For a quick text change, [open index.html on GitHub](https://github.com/ej3mpl0/openPhotos/blob/main/web/public/index.html), click **Edit**, then **Commit changes**. Commit to `main` or merge a pull request into it. If you use a local checkout, push your commit to `main` with `git push origin main`.
+
+Cloudflare Workers Builds watches `web/*` on `main`. It runs `npm test` from `web/` and publishes `web/public/` if the checks pass. Other branches do not deploy to production.
+
+Desktop releases and website deployments are independent. The page checks the latest stable Windows release on GitHub in the browser, so publishing a new installer does not require a web commit.
 
 If the connection needs to be restored, select **Workers & Pages → openphotos-dev-web → Settings → Build** in Cloudflare. Configure the existing Worker with the following settings.
 
