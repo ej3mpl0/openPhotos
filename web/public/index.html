@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>OpenPhotos</title>
+  <meta name="description" content="Open a photo and browse its folder. Mark up photos, compare shots and trim videos without importing a library. Get OpenPhotos for free on the Microsoft Store.">
+  <link rel="icon" type="image/png" href="assets/openphotos.png">
+  <link rel="preload" href="assets/type/dm-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="releases.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#features">Skip to features</a>
+  <main>
+    <div class="hero" id="home">
+      <img class="mountains" src="assets/photos/valley.webp" width="2000" height="1333" alt="" fetchpriority="high">
+      <header class="topbar">
+        <a class="logo" href="#home" aria-label="OpenPhotos home"><img src="assets/openphotos.png" alt="" width="37" height="37">OpenPhotos</a>
+        <div class="nav-group">
+          <nav id="menu" aria-label="Sections">
+            <a href="#features">Features</a>
+            <a href="#performance">Performance</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <a class="external" href="https://github.com/ej3mpl0/openPhotos" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true" focusable="false" class="ic ic-external-link" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2"/><path d="M20 4L11 13"/><path d="M14 4H20V10"/></svg></a>
+          <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><svg aria-hidden="true" focusable="false" class="ic ic-menu" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20"/><path d="M4 6H20"/><path d="M4 18H20"/></svg><svg aria-hidden="true" focusable="false" class="ic ic-x" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6L18 18"/><path d="M18 6L6 18"/></svg></button>
+        </div>
+      </header>
+
+      <div class="pitch">
+        <h1>
+          <span class="line">Open a <button class="pill photo-pill" type="button" aria-haspopup="dialog" aria-controls="viewer" aria-label="Photo, open the selected image" title="Open the selected photo"><span class="stack" aria-hidden="true"><img src="assets/photos/lake-small.webp" alt=""><img src="assets/photos/summit-small.webp" alt=""></span>photo</button>.</span>
+          <span class="line">Browse its <button class="pill folder-pill" type="button" aria-haspopup="dialog" aria-controls="viewer" aria-keyshortcuts="G" aria-label="Folder, browse all sample photos" title="Browse the sample folder (G)"><svg aria-hidden="true" focusable="false" class="ic ic-folder-two-tone" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path opacity="0.4" d="M6 3H8.59Q9.41 3 9.99 3.58L11.33 4.91Q11.41 5 11.54 5H18Q19.66 5 20.83 6.17Q22 7.34 22 9V17Q22 18.66 20.83 19.83Q19.66 21 18 21H6Q4.34 21 3.17 19.83Q2 18.66 2 17V7Q2 5.34 3.17 4.17Q4.34 3 6 3Z"/><path d="M3 9H21Q21.1 9 21.2 9.02Q21.29 9.04 21.38 9.08Q21.47 9.11 21.56 9.17Q21.64 9.22 21.71 9.29Q21.78 9.36 21.83 9.44Q21.89 9.53 21.92 9.62Q21.96 9.71 21.98 9.8Q22 9.9 22 10Q22 10.1 21.98 10.2Q21.96 10.29 21.92 10.38Q21.89 10.47 21.83 10.56Q21.78 10.64 21.71 10.71Q21.64 10.78 21.56 10.83Q21.47 10.89 21.38 10.92Q21.29 10.96 21.2 10.98Q21.1 11 21 11H3Q2.9 11 2.8 10.98Q2.71 10.96 2.62 10.92Q2.53 10.89 2.44 10.83Q2.36 10.78 2.29 10.71Q2.22 10.64 2.17 10.56Q2.11 10.47 2.08 10.38Q2.04 10.29 2.02 10.2Q2 10.1 2 10Q2 9.9 2.02 9.8Q2.04 9.71 2.08 9.62Q2.11 9.53 2.17 9.44Q2.22 9.36 2.29 9.29Q2.36 9.22 2.44 9.17Q2.53 9.11 2.62 9.08Q2.71 9.04 2.8 9.02Q2.9 9 3 9Z"/></svg>folder</button>.</span>
+        </h1>
+        <p>A lightweight, open-source viewer for photos and videos.</p>
+      </div>
+
+      <section class="reel" aria-label="Sample photos" aria-roledescription="carousel">
+        <div class="fan" data-swipe>
+          <button type="button" class="print" data-pos="0" data-file-name="01 - Rolling hills.webp" data-bytes="179498" data-w="1152" data-h="685" data-name="Rolling hills" data-step="-3" aria-label="Show photo · Sunlight on rolling green hills" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/hills.webp" alt="Sunlight on rolling green hills" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="1" data-file-name="02 - Road trip.webp" data-bytes="250818" data-w="1200" data-h="848" data-name="Road trip" data-step="-2" aria-label="Show photo · A van on the road through red sandstone cliffs" tabindex="-1">
+            <img src="assets/photos/road.webp" alt="A van on the road through red sandstone cliffs" draggable="false" fetchpriority="auto">
+          </button>
+          <button type="button" class="print" data-pos="2" data-file-name="03 - Lake Braies.webp" data-bytes="439696" data-w="1650" data-h="1100" data-name="Lake Braies" data-step="-1" aria-label="Show photo · Wooden boats on the turquoise waters of Lake Braies" tabindex="-1">
+            <img src="assets/photos/lake.webp" alt="Wooden boats on the turquoise waters of Lake Braies" draggable="false" fetchpriority="high">
+          </button>
+          <button type="button" class="print" data-pos="3" data-file-name="04 - Above the clouds.webp" data-bytes="241748" data-w="1600" data-h="1067" data-name="Above the clouds" data-step="0" aria-label="Open photo · A hiker with a red backpack looking out at the mountains" aria-current="true">
+            <img src="assets/photos/summit.webp" alt="A hiker with a red backpack looking out at the mountains" draggable="false" fetchpriority="high">
+          </button>
+          <button type="button" class="print" data-pos="4" data-file-name="05 - The boathouse.webp" data-bytes="318906" data-w="1600" data-h="1067" data-name="The boathouse" data-step="1" aria-label="Show photo · Boats by a wooden dock at the foot of the mountains" tabindex="-1">
+            <img src="assets/photos/dock.webp" alt="Boats by a wooden dock at the foot of the mountains" draggable="false" fetchpriority="high">
+          </button>
+          <button type="button" class="print" data-pos="5" data-file-name="06 - Milky Way.webp" data-bytes="220312" data-w="1480" data-h="987" data-name="Milky Way" data-step="2" aria-label="Show photo · The Milky Way above a snowy mountain peak" tabindex="-1">
+            <img src="assets/photos/stars.webp" alt="The Milky Way above a snowy mountain peak" draggable="false" fetchpriority="auto">
+          </button>
+          <button type="button" class="print" data-pos="6" data-file-name="07 - Last light.webp" data-bytes="119704" data-w="1320" data-h="876" data-name="Last light" data-step="3" aria-label="Show photo · The last light of day on the ridgeline" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/sunset.webp" alt="The last light of day on the ridgeline" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="7" data-file-name="08 - Forest river.webp" data-bytes="359634" data-w="1350" data-h="932" data-name="Forest river" data-step="4" aria-label="Show photo · A forest reflected in a quiet mountain river" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/forest.webp" alt="A forest reflected in a quiet mountain river" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="8" data-file-name="09 - Lakeside cabin.webp" data-bytes="179368" data-w="1320" data-h="880" data-name="Lakeside cabin" data-step="5" aria-label="Show photo · A wooden cabin beneath misty peaks beside the lake" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/cabin.webp" alt="A wooden cabin beneath misty peaks beside the lake" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="9" data-file-name="10 - Alpenglow.webp" data-bytes="91714" data-w="1320" data-h="880" data-name="Alpenglow" data-step="6" aria-label="Show photo · Sunrise above a layer of clouds in the mountains" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/alpenglow.webp" alt="Sunrise above a layer of clouds in the mountains" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="10" data-file-name="11 - Deer in the valley.webp" data-bytes="234430" data-w="885" data-h="1460" data-name="Deer in the valley" data-step="7" aria-label="Show photo · A deer grazing near a mountain at golden hour" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/deer.webp" alt="A deer grazing near a mountain at golden hour" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="11" data-file-name="12 - Deep blue.webp" data-bytes="36664" data-w="1200" data-h="800" data-name="Deep blue" data-step="8" aria-label="Show photo · A dark blue ocean swell under a clear sky" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/sea.webp" alt="A dark blue ocean swell under a clear sky" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="12" data-file-name="13 - The pass.webp" data-bytes="238966" data-w="1320" data-h="990" data-name="The pass" data-step="9" aria-label="Show photo · A hiker surveying a sunlit glacial valley" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/hike.webp" alt="A hiker surveying a sunlit glacial valley" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="13" data-file-name="14 - Morning mist.webp" data-bytes="142522" data-w="1320" data-h="881" data-name="Morning mist" data-step="10" aria-label="Show photo · Pines reflected in the river at Yosemite" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/mist.webp" alt="Pines reflected in the river at Yosemite" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="14" data-file-name="15 - Highlands.webp" data-bytes="307254" data-w="1320" data-h="881" data-name="Highlands" data-step="11" aria-label="Show photo · A circle of stones in a green valley at sunset" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/highlands.webp" alt="A circle of stones in a green valley at sunset" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="15" data-file-name="16 - Breaking wave.webp" data-bytes="60314" data-w="780" data-h="1168" data-name="Breaking wave" data-step="12" aria-label="Show photo · Sunlight on a breaking wave" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/wave.webp" alt="Sunlight on a breaking wave" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="16" data-file-name="17 - The coast.webp" data-bytes="32584" data-w="780" data-h="519" data-name="The coast" data-step="13" aria-label="Show photo · Waves lapping a pink sand beach" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/coast.webp" alt="Waves lapping a pink sand beach" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="17" data-file-name="18 - Island light.webp" data-bytes="98234" data-w="780" data-h="1170" data-name="Island light" data-step="14" aria-label="Show photo · White buildings on the coast under a blue sky" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/island.webp" alt="White buildings on the coast under a blue sky" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="18" data-file-name="19 - Monument Valley.webp" data-bytes="37252" data-w="600" data-h="450" data-name="Monument Valley" data-step="15" aria-label="Show photo · Red sandstone formations in Monument Valley" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/desert.webp" alt="Red sandstone formations in Monument Valley" draggable="false" fetchpriority="low">
+          </button>
+          <button type="button" class="print" data-pos="19" data-file-name="20 - Yosemite Valley.webp" data-bytes="547396" data-w="2000" data-h="1333" data-name="Yosemite Valley" data-step="16" aria-label="Show photo · A broad valley between two forested mountain ridges" tabindex="-1" aria-hidden="true">
+            <img src="assets/photos/valley.webp" alt="A broad valley between two forested mountain ridges" draggable="false" fetchpriority="low">
+          </button>
+        </div>
+        <div class="tools" role="group" aria-label="Carousel controls">
+          <button type="button" data-do="prev" aria-label="Previous photo" aria-keyshortcuts="ArrowLeft"><svg aria-hidden="true" focusable="false" class="ic ic-arrow-left" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4"/><path d="M10 18L4 12L10 6"/></svg></button>
+          <button type="button" data-do="favorite" aria-label="Favorite" aria-pressed="false" aria-keyshortcuts="A"><svg aria-hidden="true" focusable="false" class="ic ic-heart" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.67A4.5 4.5 0 1 0 5 11.33L10.62 18.29Q12 20 13.38 18.29L19 11.33A4.5 4.5 0 1 0 12 5.67Z"/></svg><svg aria-hidden="true" focusable="false" class="ic ic-heart-solid" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12.91 3.65Q13.85 3.14 14.92 3.03Q15.99 2.92 17.02 3.21Q18.09 3.52 18.96 4.22Q19.83 4.93 20.35 5.91Q20.86 6.85 20.97 7.92Q21.08 8.99 20.79 10.02Q20.48 11.09 19.78 11.96L14.16 18.92Q13.17 20.15 12 20.15Q10.83 20.15 9.84 18.92L4.22 11.96Q3.52 11.09 3.21 10.02Q2.92 8.99 3.03 7.92Q3.14 6.85 3.65 5.91Q4.17 4.93 5.04 4.22Q5.91 3.52 6.98 3.21Q8.01 2.92 9.08 3.03Q10.15 3.14 11.09 3.65Q11.48 3.85 11.82 4.11Q11.9 4.17 12 4.17Q12.1 4.17 12.18 4.11Q12.52 3.85 12.91 3.65Z"/></svg></button>
+          <button type="button" data-do="next" aria-label="Next photo" aria-keyshortcuts="ArrowRight"><svg aria-hidden="true" focusable="false" class="ic ic-arrow-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20"/><path d="M14 6L20 12L14 18"/></svg></button>
+        </div>
+        <p class="sr" id="reel-status" role="status" aria-atomic="true"></p>
+      </section>
+
+      <div class="action">
+        <div class="hero-downloads">
+          <a href="https://apps.microsoft.com/store/detail/9P1VHW30T3HL?cid=DevShareMCLPCS" class="download store" target="_blank" rel="noopener noreferrer" aria-label="Get it from Microsoft Store"><svg aria-hidden="true" focusable="false" class="ms-mark" width="21" height="21" viewBox="0 0 21 21"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg><span><span class="store-prefix">Get it from </span>Microsoft Store</span></a>
+          <a href="https://github.com/ej3mpl0/openPhotos/releases/latest" data-release-file="installer" class="download direct" aria-label="Download .exe for Windows x64" title="Direct download for Windows x64 from GitHub"><svg aria-hidden="true" focusable="false" class="ic ic-download" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/><path d="M12 3V15"/><path d="M7 10L12 15L17 10"/></svg> <span>Download<span class="file-ext"> .exe</span></span></a>
+        </div>
+        <p>Coming soon to macOS and Linux</p>
+      </div>
+    </div>
+
+    <section class="features shell" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Inside<br> OpenPhotos.</h2>
+      <div class="feature-list" role="tablist" aria-label="OpenPhotos features" aria-orientation="vertical">
+        <button type="button" id="tab-editor" role="tab" aria-selected="true" aria-controls="app-editor">
+          <span>Photo editor <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Press Ctrl + E to draw, highlight or add shapes. Save a copy to keep the original intact.</span>
+        </button>
+        <button type="button" id="tab-trim" role="tab" aria-selected="false" aria-controls="app-trim" tabindex="-1">
+          <span>Trim video <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Drag the handles or press I and O to mark your clip. Preview it with Space, then save an MP4 with or without sound.</span>
+        </button>
+        <button type="button" id="tab-gallery" role="tab" aria-selected="false" aria-controls="app-gallery" tabindex="-1">
+          <span>Gallery <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Press G to see the whole folder. Search by name, filter by file type or press A to mark a favorite.</span>
+        </button>
+        <button type="button" id="tab-compare" role="tab" aria-selected="false" aria-controls="app-compare" tabindex="-1">
+          <span>Compare <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Press C to put two shots side by side. Zoom in on a detail and both images move together.</span>
+        </button>
+        <button type="button" id="tab-crop" role="tab" aria-selected="false" aria-controls="app-crop" tabindex="-1">
+          <span>Crop <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Press X to frame a shot. Choose a ratio or drag freely, then press Enter to save a JPEG or PNG copy.</span>
+        </button>
+        <button type="button" id="tab-video" role="tab" aria-selected="false" aria-controls="app-video" tabindex="-1">
+          <span>Video playback <svg aria-hidden="true" focusable="false" class="ic ic-chevron-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L15 12L9 18"/></svg></span>
+          <span class="detail">Skip ten seconds in either direction, press V to change speed or pause and press Ctrl + Shift + S to save a frame.</span>
+        </button>
+      </div>
+      <div class="screens">
+        <div id="app-editor" role="tabpanel" aria-labelledby="tab-editor">
+          <button type="button" class="view-shot" aria-label="Enlarge screenshot of photo editor" aria-haspopup="dialog" aria-controls="captures" data-shot="0">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/editor.jpg" alt="A yellow arrow and ellipse point out a chapel by Lake Braies in the OpenPhotos editor.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div id="app-trim" role="tabpanel" aria-labelledby="tab-trim" hidden>
+          <button type="button" class="view-shot" aria-label="Enlarge video trimming screenshot" aria-haspopup="dialog" aria-controls="captures" data-shot="1">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/trim.jpg" alt="The OpenPhotos video editor with a section of a coastal video selected on the timeline.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div id="app-gallery" role="tabpanel" aria-labelledby="tab-gallery" hidden>
+          <button type="button" class="view-shot" aria-label="Enlarge screenshot of gallery" aria-haspopup="dialog" aria-controls="captures" data-shot="2">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/gallery.jpg" alt="A folder of travel photos in the OpenPhotos gallery.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div id="app-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
+          <button type="button" class="view-shot" aria-label="Enlarge comparison screenshot" aria-haspopup="dialog" aria-controls="captures" data-shot="3">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/compare.jpg" alt="Day and night views of Monument Valley side by side in OpenPhotos.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div id="app-crop" role="tabpanel" aria-labelledby="tab-crop" hidden>
+          <button type="button" class="view-shot" aria-label="Enlarge crop screenshot" aria-haspopup="dialog" aria-controls="captures" data-shot="4">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/crop.jpg" alt="A widescreen crop with a rule-of-thirds overlay on a photo taken from a rowboat.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div id="app-video" role="tabpanel" aria-labelledby="tab-video" hidden>
+          <button type="button" class="view-shot" aria-label="Enlarge screenshot of video playback" aria-haspopup="dialog" aria-controls="captures" data-shot="5">
+            <img width="1088" height="612" loading="lazy" decoding="async" src="assets/app/video.jpg" alt="A waterfall video with a timeline and playback controls in OpenPhotos.">
+            <span class="magnify"><svg aria-hidden="true" focusable="false" class="ic ic-zoom-in" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16 16L20 20"/><path d="M11 8V14"/><path d="M8 11H14"/></svg></span>
+          </button>
+        </div>
+        <div class="shot-links">
+          <button type="button" class="all-shots" aria-haspopup="dialog" aria-controls="captures"><svg aria-hidden="true" focusable="false" class="ic ic-layers" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12.61 3.27L16.89 5.17A2 2 0 0 1 16.89 8.83L12.61 10.73A1.5 1.5 0 0 1 11.39 10.73L7.11 8.83A2 2 0 0 1 7.11 5.17L11.39 3.27A1.5 1.5 0 0 1 12.61 3.27Z"/><path d="M3 12L11.19 15.64A2 2 0 0 0 12.81 15.64L21 12"/><path d="M3 17L11.19 20.64A2 2 0 0 0 12.81 20.64L21 17"/></svg> View all 9 screenshots</button>
+          <a class="external" href="https://github.com/ej3mpl0/openPhotos/releases/latest" target="_blank" rel="noopener noreferrer"><span>What’s new<span data-release-version></span></span> <svg aria-hidden="true" focusable="false" class="ic ic-external-link" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2"/><path d="M20 4L11 13"/><path d="M14 4H20V10"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <dialog id="captures" class="captures" aria-label="OpenPhotos screenshots">
+      <div class="capture-wrap">
+        <div class="capture-head">
+          <div aria-live="polite"><strong class="capture-name"></strong><span class="capture-count"></span></div>
+          <button type="button" class="capture-close" aria-label="Close screenshots" title="Close (Esc)"><svg class="op-icon op-Close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5"/></svg></button>
+        </div>
+        <div class="capture-photo"></div>
+        <div class="capture-navigation">
+          <button class="capture-prev" type="button" aria-label="Previous screenshot" title="Previous (←)"><svg aria-hidden="true" focusable="false" class="ic ic-arrow-left" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4"/><path d="M10 18L4 12L10 6"/></svg></button>
+          <div class="capture-strip" role="group" aria-label="App screenshots">
+          <button type="button" data-shot="0" title="Photo editor" aria-label="Show photo editor" data-name="Photo editor" data-alt="A yellow arrow and ellipse point out a chapel by Lake Braies in the OpenPhotos editor." aria-pressed="false"></button>
+          <button type="button" data-shot="1" title="Trim video" aria-label="Show trim video" data-name="Trim video" data-alt="The OpenPhotos video editor with a section of a coastal video selected on the timeline." aria-pressed="false"></button>
+          <button type="button" data-shot="2" title="Gallery" aria-label="Show gallery" data-name="Gallery" data-alt="A folder of travel photos in the OpenPhotos gallery." aria-pressed="false"></button>
+          <button type="button" data-shot="3" title="Compare" aria-label="Show compare" data-name="Compare" data-alt="Day and night views of Monument Valley side by side in OpenPhotos." aria-pressed="false"></button>
+          <button type="button" data-shot="4" title="Crop" aria-label="Show crop" data-name="Crop" data-alt="A widescreen crop with a rule-of-thirds overlay on a photo taken from a rowboat." aria-pressed="false"></button>
+          <button type="button" data-shot="5" title="Video playback" aria-label="Show video playback" data-name="Video playback" data-alt="A waterfall video with a timeline and playback controls in OpenPhotos." aria-pressed="false"></button>
+          <button type="button" data-shot="6" title="Playback speed" aria-label="Show playback speed" data-name="Playback speed" data-alt="OpenPhotos playback speeds from 0.5× to 2×, with 1.5× selected." aria-pressed="false"><img src="assets/app/speed.jpg" alt="" loading="lazy"></button>
+          <button type="button" data-shot="7" title="Photo viewer" aria-label="Show photo viewer" data-name="Photo viewer" data-alt="The lake and boathouse at Lake Braies with a filmstrip of the current folder." aria-pressed="false"><img src="assets/app/viewer.jpg" alt="" loading="lazy"></button>
+          <button type="button" data-shot="8" title="Home" aria-label="Show home" data-name="Home" data-alt="The OpenPhotos home screen with options to open a file, choose a folder or paste an image." aria-pressed="false"><img src="assets/app/home.jpg" alt="" loading="lazy"></button>
+          </div>
+          <button class="capture-next" type="button" aria-label="Next screenshot" title="Next (→)"><svg aria-hidden="true" focusable="false" class="ic ic-arrow-right" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20"/><path d="M14 6L20 12L14 18"/></svg></button>
+        </div>
+      </div>
+    </dialog>
+
+    <section id="performance" class="performance" aria-labelledby="performance-title">
+      <div class="shell">
+        <h2 id="performance-title">OpenPhotos vs.<br> Microsoft Photos.</h2>
+        <p class="intro">How quickly does the photo appear? How much memory does each viewer use?</p>
+        <div class="formats" role="group" aria-label="Test file">
+          <button type="button" data-file="0" aria-pressed="false">JPEG 2 MP</button>
+          <button type="button" data-file="1" aria-pressed="true">JPEG 24 MP</button>
+          <button type="button" data-file="2" aria-pressed="false">JPEG 108 MP</button>
+          <button type="button" data-file="3" aria-pressed="false">PNG 4K</button>
+        </div>
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <p class="samples">6000 × 4000 px · Median of 7 runs per viewer</p>
+          <div class="plots">
+            <section class="metric" aria-labelledby="ms">
+              <h3 id="ms">Time to first visible image</h3>
+              <p class="reduction">64% less time</p>
+              <div class="value"><span>OpenPhotos</span><strong>102.98 ms</strong></div>
+              <div class="rail" aria-hidden="true"><div style="width:30.29%"></div></div>
+              <div class="value"><span>Microsoft Photos</span><strong>284.65 ms</strong></div>
+              <div class="rail other" aria-hidden="true"><div style="width:83.72%"></div></div>
+            </section>
+            <section class="metric" aria-labelledby="mb">
+              <h3 id="mb">Resident memory after 2 seconds</h3>
+              <p class="reduction">78% less memory</p>
+              <div class="value"><span>OpenPhotos</span><strong>41.03 MiB</strong></div>
+              <div class="rail" aria-hidden="true"><div style="width:19.54%"></div></div>
+              <div class="value"><span>Microsoft Photos</span><strong>185.09 MiB</strong></div>
+              <div class="rail other" aria-hidden="true"><div style="width:88.14%"></div></div>
+            </section>
+          </div>
+          <p id="unmatched" hidden>The PNG test ended early. One unmatched Microsoft Photos run was excluded.</p>
+        </div>
+        <div class="method">
+          <p>The project tested OpenPhotos 1.0.0 and Microsoft Photos 2608.1401.21.0 on Windows 11 Pro. The first visible image may be a preview. Results vary by computer and file.</p>
+          <details>
+            <summary>How we measured <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+            <p>On December 19, 2026, both viewers opened the same files on a PC with a Ryzen 7 7700X, 32 GiB of RAM and an RTX 3060. After one warm-up per format, the viewers took turns going first. Microsoft Photos reused a running process. OpenPhotos started a new one each time.</p>
+            <p>The test detected the first recognizable pixels, then measured the viewer’s resident memory two seconds later. Each number is the median of the completed pairs of runs.</p>
+          </details>
+          <div class="sources">
+            <a class="external" href="https://github.com/ej3mpl0/openPhotos/blob/main/docs/benchmarks/README.md" target="_blank" rel="noopener noreferrer">Benchmark on GitHub <svg aria-hidden="true" focusable="false" class="ic ic-external-link" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2"/><path d="M20 4L11 13"/><path d="M14 4H20V10"/></svg></a>
+            <a class="external" href="https://github.com/ej3mpl0/openPhotos/blob/main/docs/benchmarks/windows-11.json" target="_blank" rel="noopener noreferrer">Raw data <svg aria-hidden="true" focusable="false" class="ic ic-external-link" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2"/><path d="M20 4L11 13"/><path d="M14 4H20V10"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq shell" id="faq" aria-labelledby="questions-title">
+      <h2 id="questions-title">Frequently asked<br> questions.</h2>
+      <div>
+        <details>
+          <summary>Where can I get OpenPhotos? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>Get it free from the <a href="https://apps.microsoft.com/store/detail/9P1VHW30T3HL?cid=DevShareMCLPCS" target="_blank" rel="noopener noreferrer">Microsoft Store</a> or download the <a href="https://github.com/ej3mpl0/openPhotos/releases/latest" data-release-file="installer">Windows installer</a> directly from GitHub. You can also <a href="https://github.com/ej3mpl0/openPhotos/releases/latest" data-release-file="zip">download the portable ZIP</a>, extract it and run <strong>OpenPhotos.exe</strong> without installing anything.</p>
+        </details>
+        <details>
+          <summary>Do I need to import my photos? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>Open a file in File Explorer or drag a folder onto the viewer. Use the arrow keys to browse. Your photos stay right where you saved them.</p>
+        </details>
+        <details>
+          <summary>Which operating systems does it support? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>OpenPhotos runs on x64 PCs with Windows 10 version 2004 or later, including Windows 11. Versions for macOS and Linux are coming soon.</p>
+        </details>
+        <details>
+          <summary>Which file formats can I open? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>OpenPhotos supports JPEG, PNG, GIF, WebP, BMP, TIFF, ICO, SVG and more. HEIC, AVIF and camera RAW support depends on your installed decoders. Video playback uses Windows codecs.</p>
+        </details>
+        <details>
+          <summary>Why does Windows show a warning for the GitHub download? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>The binaries on GitHub are unsigned, so Windows may show an unknown publisher warning. Before opening the download, compare its SHA-256 checksum with the <a href="https://github.com/ej3mpl0/openPhotos/releases/latest/download/SHA256SUMS.txt" data-release-file="checksums" target="_blank" rel="noopener noreferrer">published checksums</a>. You can also install OpenPhotos from the <a href="https://apps.microsoft.com/store/detail/9P1VHW30T3HL?cid=DevShareMCLPCS" target="_blank" rel="noopener noreferrer">Microsoft Store</a>.</p>
+        </details>
+        <details>
+          <summary>Is OpenPhotos open source? <svg aria-hidden="true" focusable="false" class="ic ic-chevron-down" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9L12 15L6 9"/></svg></summary>
+          <p>Yes. OpenPhotos is free and released under the <a href="https://github.com/ej3mpl0/openPhotos/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>. You can read the code, report issues and contribute on <a href="https://github.com/ej3mpl0/openPhotos" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell">
+      <div class="get">
+        <h2>Open your first photo.</h2>
+        <p>Free for Windows 10 and 11 · x64</p>
+        <div class="downloads">
+          <a class="download store" href="https://apps.microsoft.com/store/detail/9P1VHW30T3HL?cid=DevShareMCLPCS" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" focusable="false" class="ms-mark" width="21" height="21" viewBox="0 0 21 21"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg> Get it from Microsoft Store</a>
+          <a class="zip" href="https://github.com/ej3mpl0/openPhotos/releases/latest" data-release-file="installer"><svg aria-hidden="true" focusable="false" class="ic ic-download" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/><path d="M12 3V15"/><path d="M7 10L12 15L17 10"/></svg> Windows installer</a>
+          <a class="zip" href="https://github.com/ej3mpl0/openPhotos/releases/latest" data-release-file="zip">Portable ZIP</a>
+        </div>
+        <p class="coming">Coming soon to macOS and Linux</p>
+      </div>
+      <div class="end">
+        <a class="logo" href="#home" aria-label="OpenPhotos, back to top"><img src="assets/openphotos.png" alt="" width="31" height="31">OpenPhotos</a>
+        <div class="end-links">
+          <a href="https://github.com/ej3mpl0/openPhotos/blob/main/docs/GUIDE.md" target="_blank" rel="noopener noreferrer">Guide</a>
+          <a href="https://github.com/ej3mpl0/openPhotos/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/ej3mpl0/openPhotos/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+          <a class="external" href="https://github.com/ej3mpl0/openPhotos" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true" focusable="false" class="ic ic-external-link" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2"/><path d="M20 4L11 13"/><path d="M14 4H20V10"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+
+  <dialog id="viewer" class="lightbox op" aria-label="OpenPhotos viewer" data-view="photo">
+    <div class="op-window">
+      <header class="op-top">
+        <div class="op-top-left">
+          <button data-cmd="home" aria-label="Home" title="Home"><svg class="op-icon op-Home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11 12 2.8 22 11M4.6 9.2V20.7H9.4V14H14.6V20.7H19.4V9.2"/></svg></button>
+          <button class="photo-only to-folder" data-cmd="gallery" aria-label="Open folder" title="Open folder (G)"><svg class="op-icon op-Folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.4 8V5.6L3.8 4.1H9.2L11.5 6.6H19.9L21.6 8.2V18.3L20 20H4L2.4 18.3ZM2.4 9H21"/></svg></button>
+          <button class="folder-only" data-cmd="view" aria-label="Back to photo" title="Back to photo"><svg class="op-icon op-Photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="8" cy="9" r="1.8"/><path d="M3 17 8 13.5 11 16 16 10.8 21 16"/></svg></button>
+          <span class="op-line photo-only edit-divider"></span>
+          <button data-cmd="edit" class="photo-only op-edit" title="Edit photo (Ctrl+E)" aria-label="Edit" aria-keyshortcuts="Control+E"><svg class="op-icon op-Edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21 4 16 17 3 21 7 8 20ZM14 6 18 10"/></svg><span>Edit</span></button>
+        </div>
+        <div class="op-editor-left editor-only">
+          <button data-cmd="cancel-edit" class="op-secondary" title="Cancel (Esc)">Cancel</button>
+          <button data-cmd="undo-edit" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="op-icon op-Undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4 3 9 8 14M3 9H15L18 10 20 12 20.5 15 19.5 18 17 20H11"/></svg></button>
+          <button data-cmd="redo-edit" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="op-icon op-Redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 4 21 9 16 14M21 9H9L6 10 4 12 3.5 15 4.5 18 7 20H13"/></svg></button>
+          <button data-cmd="copy-edit" title="Copy image (Ctrl+C)" aria-label="Copy image"><svg class="op-icon op-Copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16 3 14.5V5L5 3H14.5L16 5"/></svg></button>
+        </div>
+        <span class="op-title" aria-live="polite"></span>
+        <div class="op-top-right">
+          <button data-cmd="open-folder" class="folder-only" aria-label="Open a local folder" title="Open a local folder"><svg class="op-icon op-Folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.4 8V5.6L3.8 4.1H9.2L11.5 6.6H19.9L21.6 8.2V18.3L20 20H4L2.4 18.3ZM2.4 9H21"/></svg></button>
+          <button data-cmd="trash" class="photo-only" aria-label="Remove from demo" title="Remove from demo (Delete)"><svg class="op-icon op-Delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6 6.3 19 7.8 21H16.2L17.7 19 19 6M3 6H21M9 6V3H15V6M10 10V17M14 10V17"/></svg></button>
+          <button data-cmd="favorite" class="photo-only" aria-label="Favorite" aria-pressed="false" title="Favorite (A)" aria-keyshortcuts="A"><svg class="op-icon op-Heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.8 4 13.3 2.6 11 2.2 8.8 2.7 6.5 4 4.9 5.9 3.9 8.2 3.8 10.2 4.5 12 6.2 13.8 4.5 15.8 3.8 18.1 3.9 20 4.9 21.3 6.5 21.8 8.8 21.4 11 20 13.3Z"/></svg><svg class="op-icon op-HeartFull" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.8 4 13.3 2.6 11 2.2 8.8 2.7 6.5 4 4.9 5.9 3.9 8.2 3.8 10.2 4.5 12 6.2 13.8 4.5 15.8 3.8 18.1 3.9 20 4.9 21.3 6.5 21.8 8.8 21.4 11 20 13.3Z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-cmd="all-favorites" class="folder-only" aria-label="All favorites" aria-pressed="false" title="All favorites"><svg class="op-icon op-Heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.8 4 13.3 2.6 11 2.2 8.8 2.7 6.5 4 4.9 5.9 3.9 8.2 3.8 10.2 4.5 12 6.2 13.8 4.5 15.8 3.8 18.1 3.9 20 4.9 21.3 6.5 21.8 8.8 21.4 11 20 13.3Z"/></svg><svg class="op-icon op-HeartFull" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.8 4 13.3 2.6 11 2.2 8.8 2.7 6.5 4 4.9 5.9 3.9 8.2 3.8 10.2 4.5 12 6.2 13.8 4.5 15.8 3.8 18.1 3.9 20 4.9 21.3 6.5 21.8 8.8 21.4 11 20 13.3Z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-cmd="info" class="photo-only" aria-label="File info" title="File info (I)" aria-pressed="false"><svg class="op-icon op-Info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.3"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor" stroke="none"/><path d="M12 11.5V16.6"/></svg></button>
+          <button data-cmd="more" aria-label="More options" aria-expanded="false" title="More options"><svg class="op-icon op-More" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+          <button data-cmd="export-crop" title="Save a copy (Enter)" class="op-primary editor-only"><svg class="op-icon op-Export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.7V15M7 10 12 15 17 10M3 14V19L4.5 20.5H19.5L21 19V14"/></svg> Save a copy</button>
+          <span class="op-line window-divider"></span>
+          <div class="op-caption">
+            <button data-cmd="minimize" aria-label="Minimize" title="Minimize"><svg class="op-icon op-Minimize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12H20"/></svg></button>
+            <button data-cmd="maximize" aria-label="Maximize" title="Maximize" aria-pressed="false"><svg class="op-icon op-Maximize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="0.8"/></svg><svg class="op-icon op-Restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="7.5" width="12.5" height="12.5" rx="1"/><path d="M7.5 7.5V4H20V16.5H16.5"/></svg></button>
+            <button data-cmd="close" class="close" aria-label="Close viewer" title="Close (Esc)" autofocus><svg class="op-icon op-Close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="album" aria-labelledby="album-title" hidden>
+        <div class="album-head">
+          <div class="op-location">
+            <h2 id="album-title">Pictures</h2>
+            <span class="file-count" aria-live="polite"></span>
+          </div>
+          <label class="op-search">
+            <svg class="op-icon op-Search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="6.9"/><path d="M15.6 15.6 21 21"/></svg>
+            <input id="op-query" type="search" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Search by name" aria-label="Search by name">
+            <button data-cmd="clear-search" aria-label="Clear search" hidden><svg class="op-icon op-Close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5"/></svg></button>
+          </label>
+          <div class="filters" role="group" aria-label="Filter files">
+            <button data-filter="all" aria-pressed="true">All</button>
+            <button data-filter="photos" aria-pressed="false">Photos</button>
+            <button data-filter="videos" aria-pressed="false">Videos</button>
+            <button data-filter="favorites" aria-pressed="false"><svg class="op-icon op-Heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.8 4 13.3 2.6 11 2.2 8.8 2.7 6.5 4 4.9 5.9 3.9 8.2 3.8 10.2 4.5 12 6.2 13.8 4.5 15.8 3.8 18.1 3.9 20 4.9 21.3 6.5 21.8 8.8 21.4 11 20 13.3Z"/></svg> Favorites</button>
+          </div>
+          <div class="op-toolbar">
+            <button data-cmd="sort" aria-label="Sort by Name" title="Sort by" aria-expanded="false"><svg class="op-icon op-Sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5H14M3 10H11M3 15H8M17 5V20M13 16 17 20 21 16"/></svg><span>Name</span><svg class="op-icon op-Down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 9 12 16 19 9"/></svg></button>
+            <span class="op-line"></span>
+            <button data-cmd="smaller" aria-label="Smaller thumbnails" title="Smaller thumbnails (−)"><svg class="op-icon op-Minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 12H19.5"/></svg></button>
+            <button data-cmd="larger" aria-label="Larger thumbnails" title="Larger thumbnails (+)"><svg class="op-icon op-Plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 12H19.5M12 4.5V19.5"/></svg></button>
+          </div>
+        </div>
+        <div class="op-scroll">
+          <div class="tiles"></div>
+          <div class="empty" hidden>
+            <svg class="op-icon op-Search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="6.9"/><path d="M15.6 15.6 21 21"/></svg>
+            <h3>No matches</h3>
+            <p>Try another name or clear the filters.</p>
+            <div class="empty-actions">
+              <button data-cmd="open-video" class="op-primary" hidden>Open a video</button>
+              <button data-cmd="clear" class="see-all">Clear filters</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="stage photo-only">
+        <div class="workspace">
+          <div class="pinned" hidden></div>
+          <div class="zoom" data-swipe>
+            <div class="picture-mat"></div>
+            <canvas class="drawing" aria-label="Draw on this photo" hidden></canvas>
+            <div class="crop-zone" hidden>
+              <div class="crop-box" role="group" aria-label="Crop selection">
+                <i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="se"></i><i data-corner="sw"></i>
+                <i data-corner="n"></i><i data-corner="e"></i><i data-corner="s"></i><i data-corner="w"></i>
+                <span class="op-hint"></span>
+              </div>
+            </div>
+          </div>
+          <button class="edge prev" aria-label="Previous photo" data-cmd="prev" title="Previous (←)"><svg class="op-icon op-Prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 5 7.8 12 14.8 19"/></svg></button>
+          <button class="edge next" aria-label="Next photo" data-cmd="next" title="Next (→)"><svg class="op-icon op-Next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.2 5 16.2 12 9.2 19"/></svg></button>
+        </div>
+        <aside class="inspector" hidden>
+          <div class="panel-top"><h2>File info</h2><button data-cmd="info" aria-label="Close file info"><svg class="op-icon op-Close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5"/></svg></button></div>
+          <dl></dl>
+        </aside>
+      </div>
+      <div class="op-strip photo-only" hidden>
+        <button data-cmd="prev" aria-label="Previous file" title="Previous (←)"><svg class="op-icon op-Prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 5 7.8 12 14.8 19"/></svg></button>
+        <div class="op-frames"></div>
+        <button data-cmd="next" aria-label="Next file" title="Next (→)"><svg class="op-icon op-Next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.2 5 16.2 12 9.2 19"/></svg></button>
+      </div>
+      <div class="op-foot photo-only">
+        <div class="op-nav">
+          <button data-cmd="gallery" aria-label="Gallery" aria-keyshortcuts="G" title="Gallery (G)"><svg class="op-icon op-Gallery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg></button>
+          <button data-cmd="strip" aria-label="Filmstrip" aria-pressed="false" title="Filmstrip (T)"><svg class="op-icon op-Film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 15H21M8.5 15V20M15.5 15V20"/></svg></button>
+          <span class="op-line"></span><span class="index"></span>
+        </div>
+        <div class="op-controls">
+          <button data-cmd="minus" aria-label="Zoom out" title="Zoom out (−)"><svg class="op-icon op-Minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 12H19.5"/></svg></button>
+          <button data-cmd="actual" aria-label="100% — Show actual size" title="Actual size (1)">100%</button>
+          <button data-cmd="plus" aria-label="Zoom in" title="Zoom in (+)"><svg class="op-icon op-Plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 12H19.5M12 4.5V19.5"/></svg></button>
+          <button data-cmd="fit" aria-label="Fit to window" title="Fit to window (F)"><svg class="op-icon op-Fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8V3H8M16 3H21V8M21 16V21H16M8 21H3V16"/><rect x="6.6" y="8.3" width="10.8" height="7.4" rx="0.5"/></svg></button>
+          <span class="op-line"></span>
+          <button data-cmd="rotate" aria-label="Rotate" title="Rotate (R)"><svg class="op-icon op-Rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19.64 15.58A8.8 8.8 0 1 1 19.58 8.28M14.6 8.6H20.6V2.6"/></svg><span>Rotate</span></button>
+          <button data-cmd="crop" aria-label="Crop" title="Crop (X)"><svg class="op-icon op-Crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2V18H22M2 6H18V22"/></svg></button>
+          <button data-cmd="compare" aria-label="Compare photos" aria-pressed="false" title="Compare photos (C)"><svg class="op-icon op-Compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.8" y="4.3" width="18.4" height="15.4" rx="2"/><path d="M12 2V22"/><rect x="5.1" y="6.6" width="4.8" height="10.8" rx=".6" stroke="none" fill="currentColor"/></svg></button>
+        </div>
+        <div class="op-end">
+          <span class="op-dims"></span>
+          <button data-cmd="slide" aria-label="Slideshow" aria-pressed="false" title="Slideshow (F5)"><svg class="op-icon op-Slide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M10 7 16 11 10 15Z" fill="currentColor" stroke="none"/><path d="M8 21H16"/></svg><svg class="op-icon op-Pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4.5v16H5zM14.5 4H19V20h-4.5z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-cmd="full" aria-label="Full screen" aria-pressed="false" title="Full screen (F11)"><svg class="op-icon op-Full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8V3H8M16 3H21V8M21 16V21H16M8 21H3V16"/></svg><svg class="op-icon op-ExitFull" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8H8V3M16 3V8H21M21 16H16V21M3 16H8V21"/></svg></button>
+        </div>
+      </div>
+      <div class="editor-bar editor-only">
+        <div class="editor-modes">
+          <button data-cmd="draw" title="Draw (D)" aria-pressed="true"><svg class="op-icon op-Pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21 5 12 15.5 2 22 8.5 12 19ZM11.5 6 18 12.5M3 21 9 15"/><circle cx="9" cy="15" r="1.65" fill="currentColor" stroke="none"/></svg> Draw</button>
+          <button data-cmd="crop-mode" title="Crop (X)" aria-pressed="false"><svg class="op-icon op-Crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2V18H22M2 6H18V22"/></svg> Crop</button>
+          <span class="op-line"></span>
+          <button data-cmd="turn" title="Rotate right" aria-label="Rotate right"><svg class="op-icon op-Rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19.64 15.58A8.8 8.8 0 1 1 19.58 8.28M14.6 8.6H20.6V2.6"/></svg><span>Rotate</span></button>
+        </div>
+        <div class="ink-tools">
+          <div class="tool-picks" role="group" aria-label="Drawing tools">
+            <button data-tool="pen" title="Pen (B)" aria-label="Pen" aria-pressed="true"><svg class="op-icon op-Pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21 5 12 15.5 2 22 8.5 12 19ZM11.5 6 18 12.5M3 21 9 15"/><circle cx="9" cy="15" r="1.65" fill="currentColor" stroke="none"/></svg></button>
+            <button data-tool="marker" title="Highlighter (M)" aria-label="Highlighter"><svg class="op-icon op-Marker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11 15 2 22 9 13 18ZM7 12 3 16 8 21 12 17M2 22H10M10 9 14.5 4.5"/></svg></button>
+            <button data-tool="arrow" title="Arrow (A)" aria-label="Arrow"><svg class="op-icon op-Arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20 20 4M8 4H20V16"/></svg></button>
+            <button data-tool="box" title="Rectangle" aria-label="Rectangle"><svg class="op-icon op-Box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.8" y="4.5" width="18.4" height="15" rx="1.8"/></svg></button>
+            <button data-tool="oval" title="Ellipse" aria-label="Ellipse"><svg class="op-icon op-Oval" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/></svg></button>
+            <button data-tool="eraser" title="Erase a stroke (E)" aria-label="Eraser"><svg class="op-icon op-Eraser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.8 14 14 2.8 21.5 10.3 11 20.8 8.5 20.8 2.8 15.1ZM7.5 9.5 15 17M11 20.8H21"/></svg></button>
+            <button data-tool="pan" title="Pan (H)" aria-label="Pan"><svg class="op-icon op-Pan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12H22M12 2V22M5.5 8.5 2 12 5.5 15.5M18.5 8.5 22 12 18.5 15.5M8.5 5.5 12 2 15.5 5.5M8.5 18.5 12 22 15.5 18.5"/></svg></button>
+          </div>
+          <span class="op-line"></span>
+          <div class="palette" role="group" aria-label="Ink color"></div>
+          <span class="op-line"></span>
+          <label class="stroke-width">
+            <input id="ink-thickness" type="range" min="1" max="90" value="7" aria-label="Stroke width">
+            <output for="ink-thickness">7 px</output>
+          </label>
+        </div>
+        <div class="ink-end">
+          <button data-cmd="editor-fit" title="Fit to window (F)" aria-label="Fit to window"><svg class="op-icon op-Fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8V3H8M16 3H21V8M21 16V21H16M8 21H3V16"/><rect x="6.6" y="8.3" width="10.8" height="7.4" rx="0.5"/></svg></button>
+          <button data-cmd="clear-ink" title="Clear drawing" aria-label="Clear drawing"><svg class="op-icon op-Delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6 6.3 19 7.8 21H16.2L17.7 19 19 6M3 6H21M9 6V3H15V6M10 10V17M14 10V17"/></svg></button>
+        </div>
+        <div class="op-crop-bar" hidden>
+          <div class="op-aspects" role="group" aria-label="Aspect ratio">
+            <button data-ratio="0" aria-pressed="true">Free</button>
+            <button data-ratio="1">1:1</button>
+            <button data-ratio="1.3333333333">4:3</button>
+            <button data-ratio="1.5">3:2</button>
+            <button data-ratio="1.7777777778">16:9</button>
+          </div>
+          <button data-cmd="swap" title="Swap width and height (R)" aria-label="Swap width and height" hidden><svg class="op-icon op-Swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8H20L16 4M21 16H4L8 20"/></svg></button>
+          <button data-cmd="reset-crop" title="Reset crop (0)" aria-label="Reset crop"><svg class="op-icon op-Replay" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.9 9.36A8.6 8.6 0 1 1 5.8 18.27M3 3.8V9.8H9.8"/></svg></button>
+        </div>
+      </div>
+      <button class="exit-full" data-cmd="full" title="Exit full screen (Esc)" aria-label="Exit full screen" hidden><svg class="op-icon op-ExitFull" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8H8V3M16 3V8H21M21 16H16V21M3 16H8V21"/></svg></button>
+      <div class="op-pop" hidden></div>
+      <div class="op-prompt" hidden>
+        <div class="op-prompt-body" role="alertdialog" aria-modal="true" aria-labelledby="op-prompt-title">
+          <h2 id="op-prompt-title">Remove from this demo?</h2>
+          <p>Only the preview changes. The original file stays untouched.</p>
+          <div><button data-cmd="cancel-remove" class="op-secondary">Cancel</button><button data-cmd="confirm-remove" class="op-primary">Remove</button></div>
+        </div>
+      </div>
+      <div class="op-toast" role="status" hidden></div>
+      <div class="sr op-status" role="status"></div>
+      <div hidden><svg class="op-icon op-Movie" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="13.5" height="14" rx="2"/><path d="M15.5 10 22 6V18L15.5 14"/></svg><svg class="op-icon op-Check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.7 12.6 9.2 18 20.3 6.5"/></svg></div>
+      <input type="file" id="op-video" accept="video/*" hidden>
+      <input type="file" id="op-files" accept="image/*,video/*" multiple hidden>
+      <input type="file" id="op-directory" accept="image/*,video/*" multiple webkitdirectory hidden>
+    </div>
+  </dialog>
+  <button class="op-dock" aria-label="Restore OpenPhotos" hidden><img src="assets/openphotos.png" width="22" height="22" alt="">OpenPhotos <svg class="op-icon op-Restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="7.5" width="12.5" height="12.5" rx="1"/><path d="M7.5 7.5V4H20V16.5H16.5"/></svg></button>
+
+
+</body>
+</html>

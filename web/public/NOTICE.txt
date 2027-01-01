@@ -1,0 +1,111 @@
+OpenPhotos
+
+The official app icon and screenshots are from OpenPhotos 1.1.0.
+The interactive Windows-style demo adapts the app's window geometry,
+palette, controls and Direct2D line icons to HTML, SVG and canvas.
+Copyright (c) 2026 ej3mpl0 and OpenPhotos contributors.
+https://github.com/ej3mpl0/openPhotos/releases/tag/v1.1.0
+https://github.com/ej3mpl0/openPhotos/tree/v1.1.0/src/ui
+https://github.com/ej3mpl0/openPhotos/tree/v1.1.0/docs/images
+The MIT license is included in OPENPHOTOS-LICENSE.txt.
+Photo credits for the original screenshots and the Home view are in
+assets/app/CREDITS.txt and assets/app/HOME-CREDITS.txt.
+https://github.com/ej3mpl0/openPhotos/blob/v1.1.0/store/CREDITS.md
+https://github.com/ej3mpl0/openPhotos/blob/v1.1.0/assets/CREDITS.md
+
+Files copied from docs/images at v1.1.0
+editor.jpg  —  11-draw.jpg
+trim.jpg  —  10-trim.jpg
+gallery.jpg  —  02-gallery.jpg
+compare.jpg  —  03-compare.jpg
+crop.jpg  —  04-crop.jpg
+video.jpg  —  05-video.jpg
+speed.jpg  —  09-speed.jpg
+viewer.jpg  —  01-viewer.jpg
+home.jpg  —  06-home.jpg
+
+LunIcons
+
+LunIcons (https://lunicons.app) supplies the marketing page icons. They have
+their own license. You may use them as part of this project and its forks.
+To use them elsewhere, see https://lunicons.app/license.
+
+Microsoft Store
+
+The Microsoft symbol identifies the link to the Microsoft Store.
+Microsoft, Microsoft Store and Windows are trademarks of Microsoft Corporation.
+
+DM Sans
+
+The Latin subset of DM Sans is provided as WOFF2 under the SIL Open Font
+License 1.1. See assets/type/OFL.txt.
+https://fonts.google.com/specimen/DM+Sans
+
+Photography
+
+Sample photos are included locally under the Unsplash License.
+https://unsplash.com/license
+
+hills.webp
+https://images.unsplash.com/photo-1501854140801-50d01698950b
+
+road.webp
+https://images.unsplash.com/photo-1469854523086-cc02fe5d8800
+
+lake.webp and lake-small.webp
+https://images.unsplash.com/photo-1501785888041-af3ef285b470
+
+summit.webp and summit-small.webp
+https://images.unsplash.com/photo-1519904981063-b0cf448d479e
+
+dock.webp
+https://images.unsplash.com/photo-1470770903676-69b98201ea1c
+
+stars.webp
+https://images.unsplash.com/photo-1519681393784-d120267933ba
+
+sunset.webp
+https://images.unsplash.com/photo-1469474968028-56623f02e42e
+
+forest.webp
+https://images.unsplash.com/photo-1473448912268-2022ce9509d8
+
+cabin.webp
+https://images.unsplash.com/photo-1470770841072-f978cf4d019e
+
+alpenglow.webp
+https://images.unsplash.com/photo-1506905925346-21bda4d32df4
+
+deer.webp
+https://images.unsplash.com/photo-1472396961693-142e6e269027
+
+sea.webp
+https://images.unsplash.com/photo-1518837695005-2083093ee35b
+
+hike.webp
+https://images.unsplash.com/photo-1526772662000-3f88f10405ff
+
+mist.webp
+https://images.unsplash.com/photo-1506744038136-46273834b3fb
+
+highlands.webp
+https://images.unsplash.com/photo-1472214103451-9374bd1c798e
+
+wave.webp
+https://images.unsplash.com/photo-1500375592092-40eb2168fd21
+
+coast.webp
+https://images.unsplash.com/photo-1507525428034-b723cf961d3e
+
+island.webp
+https://images.unsplash.com/photo-1533105079780-92b9be482077
+
+desert.webp
+https://unsplash.com/photos/landscape-photography-of-rock-formation-L75D18aVal8
+
+valley.webp
+https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
+
+Benchmarks
+https://github.com/ej3mpl0/openPhotos/blob/v1.1.0/docs/benchmarks/README.md
+https://github.com/ej3mpl0/openPhotos/blob/v1.1.0/docs/benchmarks/windows-11.json

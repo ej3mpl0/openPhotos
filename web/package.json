@@ -1,0 +1,16 @@
+{
+  "name": "openphotos-dev-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --check public/app.js && node --check public/releases.js && node --test",
+    "check": "npm test && cf deploy ./public --dry-run",
+    "deploy": "cf deploy ./public"
+  },
+  "devDependencies": {
+    "cf": "1.4.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
