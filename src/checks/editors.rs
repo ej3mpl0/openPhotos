@@ -278,6 +278,79 @@ fn video_keeps_up_inside_the_move_loop_without_outer_ticks() {
 
 #[test]
 #[ignore = "Requires tools/test-media.ps1, a Windows desktop and Direct3D"]
+fn video_refits_after_fullscreen_zoom_resize_and_minimize() {
+    let _com = Apartment::init(COINIT_APARTMENTTHREADED).unwrap();
+    let hwnd = message_sink();
+    let mut c = canvas(hwnd);
+    let mut app = viewer(hwnd);
+    app.prefs.strip = false;
+    app.open(fixture("10_long.mp4"));
+    wait_for(&mut app, &c, App::can_trim);
+    click(&mut app, &c, Action::Play);
+    let fitted = |app: &App, c: &Canvas| {
+        let area = app.frame.layout.image;
+        let size = app.current_size().unwrap();
+        let expected = area.fit(size.turned(app.view.turns));
+        let (actual, _) = app.placement(area, size, c.dpi);
+        assert!(
+            (actual.w - expected.w).abs() < 0.01,
+            "{actual:?} / {expected:?}"
+        );
+        assert!((actual.h - expected.h).abs() < 0.01);
+        assert!((actual.cx() - area.cx()).abs() * c.dpi <= 0.51);
+        assert!((actual.cy() - area.cy()).abs() * c.dpi <= 0.51);
+        assert!(app.view.zoom.is_none());
+    };
+    assert_eq!(app.current_size(), Some(Size::new(320, 180)));
+    click(&mut app, &c, Action::Fullscreen);
+    assert!(app.fullscreen);
+    fitted(&app, &c);
+    let center = c.area().center();
+    app.event(&c, Event::Scroll(center, 1., true));
+    app.update(&c, Instant::now() + Duration::from_millis(200));
+    assert!((app.view.zoom.unwrap() - 900. / 320. * 1.22).abs() < 0.01);
+    app.event(&c, Event::Down(center));
+    app.event(&c, Event::Up(crate::geometry::pt(375., 290.)));
+    assert!(app.view.pan.x.abs() > 0.01);
+    // Esc can arrive before the wheel animation has finished.
+    app.event(&c, Event::Scroll(center, 1., true));
+    key(&mut app, &c, 27);
+    app.update(&c, Instant::now() + Duration::from_millis(200));
+    paint(&mut app, &c);
+    assert!(!app.fullscreen);
+    fitted(&app, &c);
+
+    key(&mut app, &c, b'1');
+    let (actual, _) = app.placement(app.frame.layout.image, app.current_size().unwrap(), c.dpi);
+    assert_eq!(actual.w, 320.);
+    key(&mut app, &c, 122); // F11
+    paint(&mut app, &c);
+    fitted(&app, &c);
+    key(&mut app, &c, b'R');
+    key(&mut app, &c, 38); // Up to zoom
+    app.minimized(&c, true);
+    app.minimized(&c, false);
+    app.update(&c, Instant::now() + Duration::from_millis(200));
+    paint(&mut app, &c);
+    assert!(app.fullscreen && app.view.turns == 1);
+    fitted(&app, &c);
+    click(&mut app, &c, Action::Fullscreen);
+    key(&mut app, &c, 38);
+    app.update(&c, Instant::now() + Duration::from_millis(200));
+    app.resized(&c); // A move with no size change keeps an intentional zoom.
+    assert!(app.view.zoom.is_some());
+    c.resize(Size::new(780, 510), 1.25).unwrap();
+    app.resized(&c);
+    paint(&mut app, &c);
+    fitted(&app, &c);
+    assert!(!app.video.as_ref().unwrap().playing());
+    drop(app);
+    drop(c);
+    window::close(hwnd);
+}
+
+#[test]
+#[ignore = "Requires tools/test-media.ps1, a Windows desktop and Direct3D"]
 fn minimize_respects_manual_pause_background_playback_and_trim() {
     let _com = Apartment::init(COINIT_APARTMENTTHREADED).unwrap();
     let hwnd = message_sink();

@@ -583,10 +583,11 @@ impl App {
         self.title();
         self.schedule();
         self.metadata();
-        let Some(file) = self.catalog.current().cloned() else {
+        let Some(file) = self.catalog.current() else {
             return;
         };
         if file.video {
+            self.view.upscale = true;
             self.loading_hint = true;
         }
         self.slide_timer();
@@ -636,10 +637,21 @@ impl App {
                 None
             };
     }
+    // A video's manual scale and offset belong to the previous viewport.
+    // Discard any queued wheel animation too, including on an immediate Esc.
+    fn viewport_changed(&mut self) {
+        let motion = self.zoom_motion.take();
+        if self.catalog.current().is_some_and(|item| item.video) {
+            self.view.fit();
+        } else if let Some(motion) = motion {
+            self.view = motion.to;
+        }
+    }
     fn set_fullscreen(&mut self, value: bool) {
         if value == self.fullscreen {
             return;
         }
+        self.viewport_changed();
         self.fullscreen = value;
         window::fullscreen(self.hwnd, value, &mut self.placement);
         self.activity();
@@ -775,9 +787,7 @@ impl App {
             ));
         }
         if minimized {
-            if let Some(motion) = self.zoom_motion.take() {
-                self.view = motion.to;
-            }
+            self.viewport_changed();
             self.depot.suspend();
             self.upgrade_at = None;
             c.trim();
@@ -796,8 +806,9 @@ impl App {
         self.slide_timer();
     }
     pub fn resized(&mut self, c: &Canvas) {
-        if let Some(motion) = self.zoom_motion.take() {
-            self.view = motion.to;
+        // Windows also sends a final resize event after a move-only drag.
+        if self.frame.layout.screen != c.area() {
+            self.viewport_changed();
         }
         if self.mode == Mode::Grid {
             self.scroll = self.scroll.min(self.layout(c).grid.max_scroll());

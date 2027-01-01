@@ -99,6 +99,8 @@ impl Size {
 pub struct View {
     /// Physical pixels per image pixel. None follows the window.
     pub zoom: Option<f32>,
+    /// Videos can fill a larger viewport. Photos fit up to actual size.
+    pub upscale: bool,
     // Offset from the centre, as fractions of the drawn image.
     pub pan: Point,
     pub turns: u8,
@@ -118,7 +120,7 @@ impl View {
         Self {
             zoom: Some(z),
             pan: pt(offset(self.pan.x, to.pan.x), offset(self.pan.y, to.pan.y)),
-            turns: to.turns,
+            ..to
         }
     }
     pub fn fit(&mut self) {
@@ -130,9 +132,11 @@ impl View {
         self.fit();
     }
     pub fn scale(&self, area: Rect, size: Size, dpi: f32) -> f32 {
-        let s = size.turned(self.turns);
-        self.zoom
-            .unwrap_or_else(|| ((area.w / s.w as f32).min(area.h / s.h as f32) * dpi).min(1.))
+        self.zoom.unwrap_or_else(|| {
+            let s = size.turned(self.turns);
+            let fit = (area.w / s.w as f32).min(area.h / s.h as f32) * dpi;
+            if self.upscale { fit } else { fit.min(1.) }
+        })
     }
     pub fn bounds(&self, area: Rect, size: Size, dpi: f32) -> Rect {
         let z = self.scale(area, size, dpi) / dpi;
@@ -191,6 +195,31 @@ mod tests {
         v.rotate(true);
         assert_eq!(v.bounds(area, size, 1.5).h, 600.);
         assert_eq!(v.scale(area, Size::new(24, 16), 2.), 1.);
+    }
+
+    #[test]
+    fn video_fit_uses_the_whole_viewport_without_cropping() {
+        let mut v = View {
+            upscale: true,
+            ..View::default()
+        };
+        let area = rect(0., 0., 1280., 720.);
+        let small = Size::new(640, 360);
+        assert_eq!(v.bounds(area, small, 2.), area);
+        assert_eq!(v.bounds(area, Size::new(3840, 2160), 1.), area);
+        let wide = v.bounds(area, Size::new(888, 476), 2.);
+        assert_eq!(wide.w, area.w);
+        assert!((wide.h - 1280. * 476. / 888.).abs() < 0.001);
+        assert!((wide.cy() - area.cy()).abs() <= 0.25);
+        v.rotate(true);
+        assert_eq!(v.bounds(area, small, 2.), rect(437.5, 0., 405., 720.));
+        v.rotate(false);
+        v.zoom_at(area, small, 2., pt(320., 360.), 5.);
+        assert_eq!(v.bounds(area, small, 2.).fraction(320.), 0.25);
+        v.fit();
+        assert_eq!(v.bounds(area, small, 2.), area);
+        assert_eq!(v.pan, Point::default());
+        assert_eq!(View::default().scale(area, small, 2.), 1.);
     }
     #[test]
     fn zoom_keeps_pointer_and_pan_stops_at_edges() {
